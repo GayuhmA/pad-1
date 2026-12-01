@@ -16,6 +16,7 @@ import {
   getTransparansiIuran,
 } from "@/lib/api/iuran";
 import { getManagementRole } from "@/lib/management-role";
+import { getHutRiNumber } from "@/lib/hut-ri";
 import { STALE_TIME } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
@@ -44,7 +45,7 @@ const ALLOWED_FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
 const TRANSPARENCY_PAGE_SIZE = 5;
 
-const FILTER_TABS = ["Semua", "Lunas", "Belum Lunas"] as const;
+const FILTER_TABS = ["Semua", "Lunas", "Menunggu"] as const;
 
 function formatDueDate(value: string): string {
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -129,23 +130,49 @@ export default function IuranPage() {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Fetch Transparency Data (5 rows per page)
+  const apiStatusFilter = activeTab === "Menunggu" ? "Menunggu Konfirmasi" : activeTab;
+
+  // Fetch all transparency rows first, then filter out unpaid entries and paginate client-side
   const transparansiQuery = useQuery({
     queryKey: queryKeys.transparansiIuran({
-      status: activeTab,
+      page: 1,
+      status: apiStatusFilter,
       search: debouncedSearch,
-      page: currentPage,
     }),
-    queryFn: ({ signal }) =>
-      getTransparansiIuran(
+    queryFn: async ({ signal }) => {
+      const BATCH_SIZE = 50;
+      const MAX_PAGES = 40;
+      const firstPage = await getTransparansiIuran(
         {
-          status: activeTab,
+          status: apiStatusFilter,
           search: debouncedSearch,
-          page: currentPage,
-          per_page: TRANSPARENCY_PAGE_SIZE,
+          page: 1,
+          per_page: BATCH_SIZE,
         },
         signal,
-      ).then((response) => response.data),
+      ).then((response) => response.data);
+
+      const totalPages = Math.min(firstPage.last_page, MAX_PAGES);
+      if (totalPages <= 1) {
+        return firstPage.data;
+      }
+
+      const restPages = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, index) =>
+          getTransparansiIuran(
+            {
+              status: apiStatusFilter,
+              search: debouncedSearch,
+              page: index + 2,
+              per_page: BATCH_SIZE,
+            },
+            signal,
+          ).then((response) => response.data.data),
+        ),
+      );
+
+      return [...firstPage.data, ...restPages.flat()];
+    },
     staleTime: STALE_TIME.DYNAMIC,
     placeholderData: (previousData) => previousData,
   });
@@ -173,17 +200,24 @@ export default function IuranPage() {
     staleTime: STALE_TIME.DYNAMIC,
   });
 
-  const paginationMeta: TransparansiPagination = useMemo(() => transparansiQuery.data ?? {
-    current_page: 1,
-    last_page: 1,
-    per_page: TRANSPARENCY_PAGE_SIZE,
-    total: 0,
-    data: [],
-  }, [transparansiQuery.data]);
-  const transparencyData = useMemo(
-    () => transparansiQuery.data?.data ?? [],
+  const visibleTransparencyData = useMemo(
+    () => (transparansiQuery.data ?? []).filter((item) => item.status !== "Belum Lunas"),
     [transparansiQuery.data],
   );
+  const paginationMeta: TransparansiPagination = useMemo(() => {
+    const total = visibleTransparencyData.length;
+    const lastPage = Math.max(1, Math.ceil(total / TRANSPARENCY_PAGE_SIZE));
+    const safePage = Math.min(currentPage, lastPage);
+    const start = (safePage - 1) * TRANSPARENCY_PAGE_SIZE;
+    return {
+      current_page: safePage,
+      last_page: lastPage,
+      per_page: TRANSPARENCY_PAGE_SIZE,
+      total,
+      data: visibleTransparencyData.slice(start, start + TRANSPARENCY_PAGE_SIZE),
+    };
+  }, [visibleTransparencyData, currentPage]);
+  const transparencyData = paginationMeta.data;
   const isTransparencyLoading = transparansiQuery.isLoading;
   const transparencyError = transparansiQuery.error
     ? (transparansiQuery.error instanceof Error
@@ -252,7 +286,7 @@ export default function IuranPage() {
     return () => window.clearTimeout(timeout);
   }, [toastMessage]);
 
-  // Map transparency data to display format
+  // Map paginated transparency data to display format
   const tableData = useMemo<DisplayIuranItem[]>(() => {
     return transparencyData.map((item) => ({
       id: item.id_iuran,
@@ -732,7 +766,7 @@ export default function IuranPage() {
                           <rect x="148" y="124" width="18" height="12" fill="#BA1B1B" />
                           <rect x="128" y="146" width="38" height="18" fill="#16161D" />
 
-                          {/* Center Red Badge "81" */}
+                          {/* Center Red Badge with dynamic HUT RI number */}
                           <circle cx="90" cy="90" r="19" fill="#BA1B1B" />
                           <text
                             x="90"
@@ -743,7 +777,7 @@ export default function IuranPage() {
                             fontSize="16"
                             fontFamily="Outfit, sans-serif"
                           >
-                            81
+                            {getHutRiNumber()}
                           </text>
                         </svg>
                       )}

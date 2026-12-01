@@ -186,6 +186,27 @@ export async function backendGetManagementIuran(
       ? `/api/dashboard/iuran/bukti/${idPembayaran}`
       : null;
 
+    const nestedPeriode = item.periode && typeof item.periode === 'object' && !Array.isArray(item.periode)
+      ? (item.periode as Record<string, unknown>)
+      : item.tagihan && typeof item.tagihan === 'object' && !Array.isArray(item.tagihan)
+        && (item.tagihan as Record<string, unknown>).periode
+        && typeof (item.tagihan as Record<string, unknown>).periode === 'object'
+        && !Array.isArray((item.tagihan as Record<string, unknown>).periode)
+        ? ((item.tagihan as Record<string, unknown>).periode as Record<string, unknown>)
+        : null;
+
+    const idPeriode = parseCount(item.id_periode)
+      ?? (nestedPeriode ? parseCount(nestedPeriode.id_periode) : null)
+      ?? null;
+    const rawTahun = nestedPeriode?.tahun ?? item.tahun;
+    const periodeTahun = rawTahun != null && String(rawTahun).trim()
+      ? String(rawTahun).trim()
+      : (date ? date.slice(0, 4) : null);
+    const rawPeriodeLabel = nestedPeriode?.judul ?? nestedPeriode?.nama_kegiatan ?? item.periode_label;
+    const periodeLabel = typeof rawPeriodeLabel === 'string' && rawPeriodeLabel.trim()
+      ? rawPeriodeLabel.trim()
+      : null;
+
     return {
       id: idIuran,
       id_pembayaran: idPembayaran,
@@ -195,6 +216,9 @@ export async function backendGetManagementIuran(
       date,
       status,
       proofUrl,
+      ...(idPeriode != null ? { id_periode: idPeriode } : {}),
+      ...(periodeTahun ? { periode_tahun: periodeTahun } : {}),
+      ...(periodeLabel ? { periode_label: periodeLabel } : {}),
     };
   });
 

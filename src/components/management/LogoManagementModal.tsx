@@ -15,6 +15,7 @@ import {
   updateManagementLogo,
 } from '@/lib/api/logo';
 import { STALE_TIME } from '@/lib/query-client';
+import { getCurrentJakartaYear, getHutRiNumber } from '@/lib/hut-ri';
 import { queryKeys } from '@/lib/query-keys';
 import type { LogoHutRiItem, LogoStatus } from '@/types/logo';
 
@@ -124,7 +125,7 @@ export function LogoManagementModal({ isOpen, onClose }: LogoManagementModalProp
 
     const parsedYear = /^\d{4}$/.test(tahun.trim()) ? Number(tahun.trim()) : Number.NaN;
     if (!Number.isSafeInteger(parsedYear) || parsedYear < 1945 || parsedYear > 2100) {
-      setFormError('Masukkan tahun yang valid (4 digit, contoh: 2026).');
+      setFormError(`Masukkan tahun yang valid (4 digit, contoh: ${getCurrentJakartaYear()}).`);
       return;
     }
 
@@ -445,7 +446,7 @@ export function LogoManagementModal({ isOpen, onClose }: LogoManagementModalProp
                     disabled={submitting}
                     value={tahun}
                     onChange={(event) => setTahun(event.target.value)}
-                    placeholder="Contoh: 2026"
+                    placeholder={`Contoh: ${getCurrentJakartaYear()}`}
                     className="h-11 w-full rounded-xl border border-neutral-200 px-3.5 text-sm text-neutral-900 outline-none focus:border-primary-400"
                   />
                 </label>
@@ -459,7 +460,7 @@ export function LogoManagementModal({ isOpen, onClose }: LogoManagementModalProp
                     disabled={submitting}
                     value={namaLogo}
                     onChange={(event) => setNamaLogo(event.target.value)}
-                    placeholder="Contoh: Logo HUT RI ke-81"
+                    placeholder={`Contoh: Logo HUT RI ke-${getHutRiNumber()}`}
                     className="h-11 w-full rounded-xl border border-neutral-200 px-3.5 text-sm text-neutral-900 outline-none focus:border-primary-400"
                   />
                 </label>

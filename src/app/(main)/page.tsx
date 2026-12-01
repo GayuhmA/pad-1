@@ -10,6 +10,7 @@ import { Modal } from "@/components/Modal";
 import { PageSkeleton } from "@/components/skeletons/PageSkeleton";
 import { getBeranda } from "@/lib/api/beranda";
 import { ApiRequestError } from "@/lib/api/client";
+import { getHutRiNumber } from "@/lib/hut-ri";
 import { STALE_TIME } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
@@ -164,12 +165,12 @@ export default function HomePage() {
           <div className="relative flex min-h-100 w-full items-center overflow-hidden rounded-lg bg-white p-10 md:p-16">
             <div className="relative z-10">
               <h1 className="mb-4 text-[40px] leading-tight font-bold text-neutral-900 md:text-[68px]">
-                Semarak HUT RI <span className="text-primary-600">ke-81</span>
+                Semarak HUT RI <span className="text-primary-600">ke-{getHutRiNumber()}</span>
               </h1>
               <p className="text-body-2 text-neutral-400 md:text-body-1">“Nusantara Bersuka, Indonesia Berjaya”</p>
             </div>
             <div className="pointer-events-none absolute top-1/2 -right-5 -translate-y-1/2 select-none md:-right-10">
-              <span className="text-[150px] leading-none font-bold text-primary-100 md:text-[280px]">81</span>
+              <span className="text-[150px] leading-none font-bold text-primary-100 md:text-[280px]">{getHutRiNumber()}</span>
             </div>
           </div>
         </section>

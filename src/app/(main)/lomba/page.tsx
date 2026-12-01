@@ -68,7 +68,7 @@ function isEligibleForCategory(category: string, age: number | null): boolean {
 
 function isGenericDescription(value: string | null): boolean {
   return value !== null
-    && normalize(value).replace(/\.$/, "") === "perlombaan dalam rangka hut ri ke-81";
+    && /^perlombaan dalam rangka hut ri ke-\d+$/.test(normalize(value).replace(/\.$/, ""));
 }
 
 function matchesStatus(lomba: Lomba, status: StatusFilter, now: Date): boolean {

@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/skeletons/PageSkeleton";
 import { getAlbums } from "@/lib/api/dokumentasi";
 import { getDaftarHistori, getDetailHistori } from "@/lib/api/histori";
 import { DAFTAR_ALBUM, DEFAULT_PLACEHOLDER } from "@/lib/data/histori";
+import { getCurrentJakartaYear } from "@/lib/hut-ri";
 import { STALE_TIME } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 import type {
@@ -68,7 +69,7 @@ function formatDateRange(
 }
 
 function formatTanggalAlbum(dateStr: string): string {
-  if (!dateStr) return "Agustus 2026";
+  if (!dateStr) return `Agustus ${getCurrentJakartaYear()}`;
   try {
     return new Intl.DateTimeFormat("id-ID", {
       day: "numeric",
@@ -145,7 +146,7 @@ export default function HistoriPage() {
     );
   }, [detailData, periods, effectivePeriodId]);
 
-  const selectedYear = activePeriod?.tahun ?? "2026";
+  const selectedYear = activePeriod?.tahun ?? String(getCurrentJakartaYear());
   const formattedDateRange = useMemo(() => {
     return formatDateRange(
       activePeriod?.tanggal_mulai ?? null,

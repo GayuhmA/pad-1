@@ -6,7 +6,7 @@ import { DashboardDuesSkeleton } from '@/components/management/DashboardLoadingS
 import { Icon, ManagementLayout } from '@/components/management/ManagementDashboard';
 import { TagihanToolbarActions } from '@/components/management/TagihanModals';
 import { buildPaginationPages, formatDuesCurrency as formatCurrency, formatDuesDate as formatDate } from '@/components/management/dues-utils';
-import { getManagementIuran, updatePaymentSettings, verifyPayment } from '@/lib/api/management-iuran';
+import { getManagementIuran, getTagihanFormOptions, updatePaymentSettings, verifyPayment } from '@/lib/api/management-iuran';
 import { STALE_TIME } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import type {
@@ -99,6 +99,7 @@ export function DuesManagement({ role, userName }: { role: 'admin' | 'panitia'; 
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<FilterTab>('Semua');
   const [query, setQuery] = useState('');
+  const [periodeSort, setPeriodeSort] = useState<string>('all');
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<{ payment: HouseholdPayment; action: DialogAction } | null>(null);
   const [proof, setProof] = useState<HouseholdPayment | null>(null);
@@ -126,7 +127,17 @@ export function DuesManagement({ role, userName }: { role: 'admin' | 'panitia'; 
     staleTime: STALE_TIME.DYNAMIC,
   });
 
+  const tagihanOptionsQuery = useQuery({
+    queryKey: queryKeys.managementTagihanOptions,
+    queryFn: ({ signal }) => getTagihanFormOptions(signal),
+    staleTime: STALE_TIME.MODERATE,
+  });
+
   const payments = useMemo(() => iuranQuery.data?.data?.payments ?? [], [iuranQuery.data]);
+  const periodes = useMemo(
+    () => tagihanOptionsQuery.data?.data.periodes ?? [],
+    [tagihanOptionsQuery.data?.data.periodes],
+  );
   const metrics = iuranQuery.data?.data?.metrics ?? (iuranQuery.isSuccess ? EMPTY_METRICS : null);
   const hasLoaded = iuranQuery.isSuccess;
   const loading = iuranQuery.isLoading;
@@ -145,13 +156,57 @@ export function DuesManagement({ role, userName }: { role: 'admin' | 'panitia'; 
     void queryClient.invalidateQueries({ queryKey: ['warga-iuran'] });
   }
 
+  const periodeFilterOptions = useMemo(() => {
+    const options: Array<{ value: string; label: string }> = [];
+    const coveredYears = new Set<string>();
+
+    for (const p of periodes) {
+      if (p.tahun) coveredYears.add(p.tahun);
+      options.push({
+        value: `periode:${p.id_periode}:${p.tahun}`,
+        label: `${p.judul} (${p.tahun})${p.status.toLowerCase() === 'aktif' ? ' — Aktif' : ''}`,
+      });
+    }
+
+    const extraYears = Array.from(
+      new Set(
+        payments
+          .map((item) => item.periode_tahun ?? (item.date ? item.date.slice(0, 4) : ''))
+          .filter((year) => year && !coveredYears.has(year)),
+      ),
+    ).sort((a, b) => b.localeCompare(a));
+
+    for (const year of extraYears) {
+      options.push({ value: `year:${year}`, label: `Periode ${year}` });
+    }
+
+    return options;
+  }, [periodes, payments]);
+
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase('id-ID');
+
     return payments
-      .filter((payment) => (activeTab === 'Semua' || payment.status === activeTab) &&
-        (!search || payment.name.toLocaleLowerCase('id-ID').includes(search)))
+      .filter((payment) => {
+        if (activeTab !== 'Semua' && payment.status !== activeTab) return false;
+        if (search && !payment.name.toLocaleLowerCase('id-ID').includes(search)) return false;
+
+        if (periodeSort.startsWith('periode:')) {
+          const [, idStr, year] = periodeSort.split(':');
+          const idNum = Number(idStr);
+          const paymentYear = payment.periode_tahun ?? (payment.date ? payment.date.slice(0, 4) : '');
+          if (payment.id_periode != null) return payment.id_periode === idNum;
+          if (year) return paymentYear === year;
+        } else if (periodeSort.startsWith('year:')) {
+          const year = periodeSort.slice(5);
+          const paymentYear = payment.periode_tahun ?? (payment.date ? payment.date.slice(0, 4) : '');
+          return paymentYear === year;
+        }
+
+        return true;
+      })
       .sort((a, b) => Number(b.status === 'Menunggu') - Number(a.status === 'Menunggu'));
-  }, [payments, activeTab, query]);
+  }, [payments, activeTab, query, periodeSort]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -159,6 +214,7 @@ export function DuesManagement({ role, userName }: { role: 'admin' | 'panitia'; 
 
   function changeTab(tab: FilterTab) { setActiveTab(tab); setPage(1); }
   function changeQuery(value: string) { setQuery(value); setPage(1); }
+  function changePeriodeSort(value: string) { setPeriodeSort(value); setPage(1); }
 
   async function confirmAction() {
     if (!dialog) return;
@@ -342,17 +398,35 @@ export function DuesManagement({ role, userName }: { role: 'admin' | 'panitia'; 
                 onFeedback={setTagihanFeedback}
               />
             </div>
-            <div className="relative max-w-[460px]">
-              <label htmlFor="dues-search" className="sr-only">Cari nama kepala keluarga</label>
-              <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-neutral-400" />
-              <input
-                id="dues-search"
-                type="search"
-                value={query}
-                onChange={(event) => changeQuery(event.target.value)}
-                placeholder="Cari nama kepala keluarga"
-                className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-11 pr-4 text-sm text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-primary-400 focus:ring-3 focus:ring-primary-100"
-              />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1 max-w-[460px]">
+                <label htmlFor="dues-search" className="sr-only">Cari nama kepala keluarga</label>
+                <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-neutral-400" />
+                <input
+                  id="dues-search"
+                  type="search"
+                  value={query}
+                  onChange={(event) => changeQuery(event.target.value)}
+                  placeholder="Cari nama kepala keluarga"
+                  className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-11 pr-4 text-sm text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-primary-400 focus:ring-3 focus:ring-primary-100"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label htmlFor="dues-periode-sort" className="sr-only">Urutkan atau filter berdasarkan periode</label>
+                <select
+                  id="dues-periode-sort"
+                  value={periodeSort}
+                  onChange={(event) => changePeriodeSort(event.target.value)}
+                  className="h-11 min-w-48 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm font-medium text-neutral-700 outline-none transition focus:border-primary-400 focus:ring-3 focus:ring-primary-100"
+                >
+                  <option value="all">Semua Periode</option>
+                  {periodeFilterOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 

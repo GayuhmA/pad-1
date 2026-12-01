@@ -1,6 +1,9 @@
 import Image from 'next/image';
+import { getHutRiNumber } from '@/lib/hut-ri';
 
 export function Footer() {
+  const hutRiNumber = getHutRiNumber();
+
   return (
     <footer className="w-full bg-white pt-16 pb-8 mt-auto">
       <div className="w-full max-w-360 mx-auto px-5 md:px-15 flex flex-col gap-8">
@@ -8,10 +11,10 @@ export function Footer() {
         {/* Top Section */}
         <div className="flex flex-col gap-4">
           <h2 className="text-h5 md:text-h4 font-bold text-primary-600">
-            HUT RI 81
+            HUT RI {hutRiNumber}
           </h2>
           <p className="text-body-2 md:text-body-1 text-neutral-400 max-w-lg leading-relaxed">
-            Pesta Rakyat Semarak Kemerdekaan Republik Indonesia ke- 81. Wadah Kebersamaan, gotong royong, dan perlombaan warga.
+            Pesta Rakyat Semarak Kemerdekaan Republik Indonesia ke-{hutRiNumber}. Wadah Kebersamaan, gotong royong, dan perlombaan warga.
           </p>
         </div>
 
@@ -28,7 +31,7 @@ export function Footer() {
             className="w-6 h-6"
           />
           <p className="text-body-3 md:text-body-2 text-neutral-400 font-medium">
-            Panitia HUT RI ke- 81. Dirgahayu Republik Indonesia
+            Panitia HUT RI ke-{hutRiNumber}. Dirgahayu Republik Indonesia
           </p>
         </div>
 

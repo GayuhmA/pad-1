@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Agent } from 'undici';
+import { getCurrentJakartaYear } from '@/lib/hut-ri';
 import type {
   LombaQuotaItem,
   ManagementPendaftaranResponse,
@@ -155,7 +156,7 @@ export async function backendGetManagementPendaftaran(
     const jenis = lomba && lomba.jenis_pendaftaran === 'Beregu' ? ('Regu' as const) : ('Individu' as const);
     const namaTim = typeof item.nama_tim === 'string' && item.nama_tim ? item.nama_tim : null;
 
-    let tanggalDaftar = '2026-08-15';
+    let tanggalDaftar = `${getCurrentJakartaYear()}-08-15`;
     if (typeof item.tanggal_daftar === 'string' && item.tanggal_daftar.length >= 10) {
       tanggalDaftar = item.tanggal_daftar.slice(0, 10);
     } else if (typeof item.created_at === 'string' && item.created_at.length >= 10) {

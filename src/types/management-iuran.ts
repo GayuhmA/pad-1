@@ -10,6 +10,9 @@ export interface HouseholdPayment {
   date: string | null;
   status: PaymentStatus;
   proofUrl: string | null;
+  id_periode?: number | null;
+  periode_tahun?: string | null;
+  periode_label?: string | null;
 }
 
 export interface ManagementIuranMetrics {

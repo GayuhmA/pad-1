@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Agent } from 'undici';
+import { getCurrentJakartaYear } from '@/lib/hut-ri';
 import type {
   CreatePemenangInput,
   DaftarHistoriParams,
@@ -94,7 +95,7 @@ function periodItem(value: unknown): PeriodeHistoriItem {
   const item = record(value);
   return {
     id_periode: integer(item.id_periode),
-    tahun: String(item.tahun ?? '2026'),
+    tahun: String(item.tahun ?? getCurrentJakartaYear()),
     judul:
       typeof item.judul === 'string'
         ? item.judul

@@ -14,6 +14,7 @@ import {
   updateManagementLomba,
 } from '@/lib/api/management-lomba';
 import { STALE_TIME } from '@/lib/query-client';
+import { getHutRiNumber } from '@/lib/hut-ri';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
@@ -346,7 +347,7 @@ function CompetitionFormModal({
               maxLength={500}
               value={form.description}
               onChange={(event) => setForm({ ...form, description: event.target.value })}
-              placeholder="Contoh: Perlombaan dalam rangka HUT RI ke-81."
+              placeholder={`Contoh: Perlombaan dalam rangka HUT RI ke-${getHutRiNumber()}.`}
               className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition focus:border-primary-400 focus:ring-3 focus:ring-primary-100"
             />
           </label>

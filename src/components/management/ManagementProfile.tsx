@@ -162,25 +162,13 @@ export function ManagementProfile({ role, userName }: ManagementProfileProps) {
           aria-labelledby="management-profile-info"
           className="rounded-2xl border border-primary-100 bg-white p-5 shadow-[0_3px_16px_rgba(34,24,24,0.025)] sm:p-6"
         >
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <h2 id="management-profile-info" className="text-lg font-semibold text-neutral-900">
-                Informasi Pribadi
-              </h2>
-              <p className="mt-0.5 text-xs text-neutral-500">
-                Data identitas akun yang terhubung dengan sistem.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setNotice(null);
-                setShowEditProfile(true);
-              }}
-              className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline"
-            >
-              Ubah Data
-            </button>
+          <div className="mb-5">
+            <h2 id="management-profile-info" className="text-lg font-semibold text-neutral-900">
+              Informasi Pribadi
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              Data identitas akun yang terhubung dengan sistem.
+            </p>
           </div>
 
           <dl className="grid gap-3.5 sm:grid-cols-2">

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/components/management/ManagementDashboard';
 import { createManagementTagihan, getTagihanFormOptions } from '@/lib/api/management-iuran';
 import { STALE_TIME } from '@/lib/query-client';
+import { getCurrentJakartaYear } from '@/lib/hut-ri';
 import { queryKeys } from '@/lib/query-keys';
 import type {
   PeriodeOption,
@@ -14,6 +15,11 @@ import type {
 
 function extractApiErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
+}
+
+function buildDefaultTagihanName(periode: PeriodeOption | null, fallbackYear: string): string {
+  const tahun = periode?.tahun?.trim() || fallbackYear;
+  return `Iuran HUT RI Agustus ${tahun}`;
 }
 
 function CreateTagihanModal({
@@ -31,12 +37,22 @@ function CreateTagihanModal({
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
 }) {
-  const defaultPeriodeId = useMemo(() => {
-    const aktif = periodes.find((p) => p.status.toLowerCase() === 'aktif');
-    return aktif ? String(aktif.id_periode) : periodes[0] ? String(periodes[0].id_periode) : '';
-  }, [periodes]);
+  const currentYearStr = String(getCurrentJakartaYear());
 
-  const [namaTagihan, setNamaTagihan] = useState('');
+  const defaultPeriode = useMemo(() => {
+    return (
+      periodes.find((p) => p.tahun === currentYearStr && p.status.toLowerCase() === 'aktif')
+      ?? periodes.find((p) => p.tahun === currentYearStr)
+      ?? periodes.find((p) => p.status.toLowerCase() === 'aktif')
+      ?? periodes[0]
+      ?? null
+    );
+  }, [periodes, currentYearStr]);
+
+  const defaultPeriodeId = defaultPeriode ? String(defaultPeriode.id_periode) : '';
+
+  const [namaTagihan, setNamaTagihan] = useState(() => buildDefaultTagihanName(defaultPeriode, currentYearStr));
+  const [namaEdited, setNamaEdited] = useState(false);
   const [idPeriode, setIdPeriode] = useState(defaultPeriodeId);
   const [nominal, setNominal] = useState('');
   const [jatuhTempo, setJatuhTempo] = useState('');
@@ -48,6 +64,13 @@ function CreateTagihanModal({
   const [error, setError] = useState<string | null>(null);
 
   const effectivePeriodeId = idPeriode || defaultPeriodeId;
+  const selectedPeriode = useMemo(
+    () => periodes.find((p) => String(p.id_periode) === effectivePeriodeId) ?? defaultPeriode,
+    [periodes, effectivePeriodeId, defaultPeriode],
+  );
+  const effectiveNamaTagihan = namaEdited
+    ? namaTagihan
+    : buildDefaultTagihanName(selectedPeriode, currentYearStr);
 
   const filteredWarga = useMemo(() => {
     const q = wargaSearch.trim().toLocaleLowerCase('id-ID');
@@ -72,7 +95,7 @@ function CreateTagihanModal({
     event.preventDefault();
     setError(null);
 
-    const trimmedName = namaTagihan.trim();
+    const trimmedName = effectiveNamaTagihan.trim();
     const numericNominal = Number(nominal);
     const numericPeriode = Number(effectivePeriodeId);
 
@@ -160,9 +183,12 @@ function CreateTagihanModal({
             <input
               type="text"
               required
-              value={namaTagihan}
-              onChange={(e) => setNamaTagihan(e.target.value)}
-              placeholder="Contoh: Iuran HUT RI Agustus 2026"
+              value={effectiveNamaTagihan}
+              onChange={(e) => {
+                setNamaTagihan(e.target.value);
+                setNamaEdited(true);
+              }}
+              placeholder={`Contoh: Iuran HUT RI Agustus ${getCurrentJakartaYear()}`}
               className="h-11 w-full rounded-xl border border-neutral-200 px-3 text-sm text-neutral-800 outline-none focus:border-primary-400 focus:ring-3 focus:ring-primary-100"
             />
           </label>

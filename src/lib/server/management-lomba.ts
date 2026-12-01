@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Agent } from 'undici';
+import { getCurrentJakartaYear } from '@/lib/hut-ri';
 import type {
   CompetitionKind,
   CompetitionStatus,
@@ -200,7 +201,7 @@ function normalizeActiveCompetition(
   const schedules = Array.isArray(item.jadwal) ? item.jadwal : [];
   const firstSchedule = schedules[0] ? optionalRecord(schedules[0]) : null;
 
-  const date = normalizeDateIso(firstSchedule?.tanggal, '2026-08-17');
+  const date = normalizeDateIso(firstSchedule?.tanggal, `${getCurrentJakartaYear()}-08-17`);
   const startTime = normalizeTimeShort(firstSchedule?.waktu_mulai, '08:00');
   const endTime = normalizeTimeShort(firstSchedule?.waktu_selesai, '10:00');
   const location = optionalText(firstSchedule?.lokasi ?? item.lokasi) ?? 'Belum ditentukan';
