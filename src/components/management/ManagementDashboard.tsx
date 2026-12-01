@@ -74,7 +74,7 @@ const navigation: Record<Role, { label: string; groups: { title: string; items: 
         { label: 'Kelola Pendaftaran', icon: 'users', key: 'registrations' }, { label: 'Kelola Iuran', icon: 'wallet', key: 'dues' },
       ] },
       { title: 'LAINNYA', items: [
-        { label: 'Pesan', icon: 'mail', key: 'messages' }, { label: 'Dokumentasi', icon: 'image', key: 'documentation' }, { label: 'Histori', icon: 'clock', key: 'history' },
+        { label: 'Pesan', icon: 'mail', key: 'messages' }, { label: 'Histori', icon: 'clock', key: 'history' },
       ] },
     ],
   },
@@ -89,7 +89,7 @@ const navigation: Record<Role, { label: string; groups: { title: string; items: 
         { label: 'Kelola Warga', icon: 'users', key: 'warga' }, { label: 'Kelola Panitia', icon: 'shield', key: 'panitia' },
       ] },
       { title: 'LAINNYA', items: [
-        { label: 'Pesan', icon: 'mail', key: 'messages' }, { label: 'Dokumentasi', icon: 'image', key: 'documentation' }, { label: 'Histori', icon: 'clock', key: 'history' },
+        { label: 'Pesan', icon: 'mail', key: 'messages' }, { label: 'Histori', icon: 'clock', key: 'history' },
       ] },
     ],
   },
@@ -412,7 +412,7 @@ function ManagementContent({ data, tanggal, loading, error, onRetry, onDateChang
         {[
           { title: 'Tambah lomba', desc: 'Buat dan atur lomba baru', icon: 'trophy' as const, href: '/dashboard/lomba' },
           { title: 'Verifikasi pembayaran', desc: 'Periksa bukti iuran warga', icon: 'wallet' as const },
-          { title: 'Unggah dokumentasi', desc: 'Bagikan momen kegiatan', icon: 'image' as const },
+          { title: 'Unggah dokumentasi', desc: 'Bagikan momen kegiatan', icon: 'image' as const, href: '/dashboard/histori#album-dokumentasi' },
         ].map((item) => {
           const content = <><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-100/65 text-primary-600"><Icon name={item.icon} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-neutral-900">{item.title}</span><span className="mt-1 block text-xs text-neutral-500">{item.desc}</span></span><Icon name="arrow" className="size-4 text-neutral-300 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-600" /></>;
           const className = 'group flex items-center gap-3 rounded-xl border border-neutral-100 p-4 text-left transition-colors hover:border-primary-200 hover:bg-primary-100/25';

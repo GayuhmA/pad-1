@@ -7,9 +7,10 @@ import { useQuery } from "@tanstack/react-query";
 import { PageSkeleton } from "@/components/skeletons/PageSkeleton";
 import { getAlbums } from "@/lib/api/dokumentasi";
 import { getDaftarHistori, getDetailHistori } from "@/lib/api/histori";
-import { DAFTAR_ALBUM, DEFAULT_PLACEHOLDER } from "@/lib/data/histori";
 import { getCurrentJakartaYear } from "@/lib/hut-ri";
 import { STALE_TIME } from "@/lib/query-client";
+
+const DEFAULT_PLACEHOLDER = "/images/placeholder.svg";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   LombaHistoriItem,
@@ -156,23 +157,13 @@ export default function HistoriPage() {
   }, [activePeriod, selectedYear]);
 
   const displayAlbums = useMemo(() => {
-    if (albums.length > 0) {
-      return albums.map((a) => ({
-        id: `live-${a.id_album}`,
-        hrefKey: String(a.id_album),
-        judul: a.nama_album,
-        kategori: a.lomba?.nama_lomba || a.periode?.nama_kegiatan || 'Dokumentasi',
-        tanggal: formatTanggalAlbum(a.tanggal_album),
-        image: a.cover || DEFAULT_PLACEHOLDER,
-      }));
-    }
-    return DAFTAR_ALBUM.map((a) => ({
-      id: `static-${a.id}`,
-      hrefKey: a.slug,
-      judul: a.judul,
-      kategori: a.kategori,
-      tanggal: a.tanggal,
-      image: a.image,
+    return albums.map((a) => ({
+      id: `live-${a.id_album}`,
+      hrefKey: String(a.id_album),
+      judul: a.nama_album,
+      kategori: a.lomba?.nama_lomba || a.periode?.nama_kegiatan || 'Dokumentasi',
+      tanggal: formatTanggalAlbum(a.tanggal_album),
+      image: a.cover || DEFAULT_PLACEHOLDER,
     }));
   }, [albums]);
 

@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import type { AlbumPhoto } from '@/lib/data/album-photos';
+import type { AlbumPhoto } from '@/types/album';
 
 interface AlbumLightboxProps {
   photos: AlbumPhoto[];

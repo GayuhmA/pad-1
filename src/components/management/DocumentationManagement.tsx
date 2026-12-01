@@ -566,10 +566,12 @@ function AlbumPreview({
 
 function CreateAlbumModal({
   isOpen,
+  periodId,
   onClose,
   onAlbumCreated,
 }: {
   isOpen: boolean;
+  periodId?: number | null;
   onClose: () => void;
   onAlbumCreated: () => void;
 }) {
@@ -593,7 +595,7 @@ function CreateAlbumModal({
       const formData = new FormData();
       formData.append('nama_album', namaAlbum.trim());
       formData.append('tanggal_album', tanggalAlbum);
-      formData.append('id_periode', '1');
+      formData.append('id_periode', String(periodId ?? 1));
       if (coverFile) {
         formData.append('cover', coverFile);
       }
@@ -686,7 +688,13 @@ function CreateAlbumModal({
   );
 }
 
-export function DocumentationManagement({ role, userName }: { role: 'admin' | 'panitia'; userName: string }) {
+export function DocumentationSection({
+  periodId,
+  embedded = false,
+}: {
+  periodId?: number | null;
+  embedded?: boolean;
+}) {
   const queryClient = useQueryClient();
 
   const [query, setQuery] = useState('');
@@ -694,8 +702,9 @@ export function DocumentationManagement({ role, userName }: { role: 'admin' | 'p
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const albumsQuery = useQuery({
-    queryKey: queryKeys.managementDokumentasi,
-    queryFn: ({ signal }) => getAlbums(undefined, signal).then((res) => res.data || []),
+    queryKey: periodId != null ? queryKeys.albums(periodId) : queryKeys.managementDokumentasi,
+    queryFn: ({ signal }) =>
+      getAlbums(periodId != null ? { id_periode: periodId } : undefined, signal).then((res) => res.data || []),
     staleTime: STALE_TIME.STATIC,
   });
 
@@ -712,7 +721,7 @@ export function DocumentationManagement({ role, userName }: { role: 'admin' | 'p
       return;
     }
     await queryClient.invalidateQueries({ queryKey: queryKeys.managementDokumentasi });
-    void queryClient.invalidateQueries({ queryKey: ['albums'] });
+    await queryClient.invalidateQueries({ queryKey: ['albums'] });
   }, [albumsQuery, queryClient]);
 
   const closeAlbum = useCallback(() => setSelectedAlbum(null), []);
@@ -722,146 +731,129 @@ export function DocumentationManagement({ role, userName }: { role: 'admin' | 'p
     return albums.filter((album) => album.nama_album.toLocaleLowerCase('id-ID').includes(search));
   }, [albums, query]);
 
-  const photoCount = albums.reduce((total, album) => total + (album.jumlah_foto || 0), 0);
-  const videoCount = albums.reduce((total, album) => total + (album.jumlah_video || 0), 0);
-
-  const metrics = [
-    { value: albums.length, label: 'Album' },
-    { value: photoCount, label: 'Foto' },
-    { value: videoCount, label: 'Video' },
-  ];
-
   return (
-    <ManagementLayout role={role} userName={userName} title="Dokumentasi" activeItem="documentation">
-      <div className="space-y-7 lg:space-y-9">
-        <div>
-          <p className="text-sm font-medium text-primary-600">Ruang {role === 'admin' ? 'Administrator' : 'Panitia'}</p>
-          <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-neutral-900 sm:text-[32px]">Dokumentasi</h1>
+    <section
+      id={embedded ? 'album-dokumentasi' : undefined}
+      aria-label="Album dan dokumentasi"
+      className={embedded ? 'scroll-mt-24 space-y-5' : 'space-y-7 lg:space-y-9'}
+    >
+      {loadError && (
+        <div className="flex items-center justify-between rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-700">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700"
+          >
+            Coba Lagi
+          </button>
         </div>
+      )}
 
-        {loadError && (
-          <div className="flex items-center justify-between rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-700">
-            <span>{loadError}</span>
-            <button
-              type="button"
-              onClick={() => loadData(true)}
-              className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700"
-            >
-              Coba Lagi
-            </button>
-          </div>
-        )}
+      {loading && !hasLoaded ? (
+        <DashboardDocumentationSkeleton />
+      ) : hasLoaded ? (
+        <section aria-label="Daftar album dokumentasi" className="rounded-2xl border border-primary-100 bg-white p-4 sm:p-5 lg:p-6">
+          {embedded && (
+            <div className="mb-5">
+              <h2 className="text-lg font-semibold text-neutral-900 sm:text-xl">Album &amp; Dokumentasi</h2>
+              <p className="mt-0.5 text-xs text-neutral-500">
+                Kelola album foto dan video kegiatan untuk periode perayaan ini.
+              </p>
+            </div>
+          )}
 
-        {loading && !hasLoaded ? (
-          <DashboardDocumentationSkeleton />
-        ) : hasLoaded ? (
-          <>
-            <section aria-label="Ringkasan dokumentasi" className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
-              {metrics.map((metric) => (
-                <article
-                  key={metric.label}
-                  className="flex min-h-24 items-center gap-4 rounded-xl border border-primary-100 bg-white px-5 py-5 sm:px-6"
-                >
-                  <span className="text-[30px] font-semibold leading-none tracking-tight text-neutral-900">{metric.value}</span>
-                  <span className="text-sm font-medium text-neutral-500">{metric.label}</span>
-                </article>
-              ))}
-            </section>
-
-            <section aria-label="Daftar album dokumentasi" className="rounded-2xl border border-primary-100 bg-white p-4 sm:p-5 lg:p-6">
-              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative max-w-md flex-1">
-                  <label htmlFor="album-search" className="sr-only">Cari nama album</label>
-                  <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-neutral-400" />
-                  <input
-                    id="album-search"
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Cari nama album"
-                    className="h-12 w-full rounded-xl border border-neutral-200 bg-white pr-4 pl-11 text-sm text-neutral-800 placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setCreateModalOpen(true)}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-semibold text-white transition hover:bg-primary-700"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                  <span>Tambah Album</span>
-                </button>
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative max-w-md flex-1">
+                <label htmlFor="album-search" className="sr-only">Cari nama album</label>
+                <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-neutral-400" />
+                <input
+                  id="album-search"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Cari nama album"
+                  className="h-12 w-full rounded-xl border border-neutral-200 bg-white pr-4 pl-11 text-sm text-neutral-800 placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                />
               </div>
 
-              {visibleAlbums.length ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                  {visibleAlbums.map((album) => {
-                    const accent = accents[album.id_album % accents.length];
-                    return (
-                      <article
-                        key={album.id_album}
-                        className="overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-colors hover:border-primary-100"
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(true)}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 text-sm font-semibold text-white transition hover:bg-primary-700"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span>Tambah Album</span>
+              </button>
+            </div>
+
+            {visibleAlbums.length ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {visibleAlbums.map((album) => {
+                  const accent = accents[album.id_album % accents.length];
+                  return (
+                    <article
+                      key={album.id_album}
+                      className="overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-colors hover:border-primary-100"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAlbum(album)}
+                        aria-haspopup="dialog"
+                        aria-label={`Lihat album ${album.nama_album}`}
+                        className="group block w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
                       >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAlbum(album)}
-                          aria-haspopup="dialog"
-                          aria-label={`Lihat album ${album.nama_album}`}
-                          className="group block w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
-                        >
-                          <div className="relative overflow-hidden">
-                            {album.cover ? (
-                              <img
-                                src={album.cover}
-                                alt={album.nama_album}
-                                className="aspect-[1.45/1] w-full object-cover transition duration-300 group-hover:scale-105"
-                                onError={(e) => {
-                                  (e.target as HTMLElement).style.display = 'none';
-                                  const fallback = (e.target as HTMLElement).nextElementSibling;
-                                  if (fallback) (fallback as HTMLElement).style.display = 'block';
-                                }}
-                              />
-                            ) : null}
-                            <div style={{ display: album.cover ? 'none' : 'block' }}>
-                              <Placeholder index={0} accent={accent} />
-                            </div>
-                            <span className="absolute right-3 bottom-3 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-neutral-600 shadow-sm">
-                              {album.jumlah_foto} foto · {album.jumlah_video} video
-                            </span>
+                        <div className="relative overflow-hidden">
+                          {album.cover ? (
+                            <img
+                              src={album.cover}
+                              alt={album.nama_album}
+                              className="aspect-[1.45/1] w-full object-cover transition duration-300 group-hover:scale-105"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                                const fallback = (e.target as HTMLElement).nextElementSibling;
+                                if (fallback) (fallback as HTMLElement).style.display = 'block';
+                              }}
+                            />
+                          ) : null}
+                          <div style={{ display: album.cover ? 'none' : 'block' }}>
+                            <Placeholder index={0} accent={accent} />
                           </div>
-                          <div className="p-3.5 sm:p-4">
-                            <div className="flex items-center justify-between gap-3 text-xs text-neutral-400">
-                              <time dateTime={album.tanggal_album}>{formatDate(album.tanggal_album)}</time>
-                            </div>
-                            <h2 className="mt-2 truncate text-base font-semibold text-neutral-900">{album.nama_album}</h2>
-                            <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 group-hover:text-primary-700">
-                              Lihat album <Icon name="chevron" className="size-4" />
-                            </span>
+                          <span className="absolute right-3 bottom-3 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-neutral-600 shadow-sm">
+                            {album.jumlah_foto} foto · {album.jumlah_video} video
+                          </span>
+                        </div>
+                        <div className="p-3.5 sm:p-4">
+                          <div className="flex items-center justify-between gap-3 text-xs text-neutral-400">
+                            <time dateTime={album.tanggal_album}>{formatDate(album.tanggal_album)}</time>
                           </div>
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-neutral-200 px-6 py-14 text-center">
-                  <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-neutral-50 text-neutral-400">
-                    <Icon name="image" />
-                  </span>
-                  <h2 className="mt-3 font-semibold text-neutral-800">
-                    {query ? 'Album tidak ditemukan' : 'Belum ada album dokumentasi'}
-                  </h2>
-                  <p className="mt-1 text-sm text-neutral-500">
-                    {query ? 'Coba kata kunci lain untuk mencari dokumentasi.' : 'Mulai dengan menambahkan album dokumentasi kegiatan 17-an.'}
-                  </p>
-                </div>
-              )}
-            </section>
-          </>
-        ) : null}
-      </div>
+                          <h2 className="mt-2 truncate text-base font-semibold text-neutral-900">{album.nama_album}</h2>
+                          <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 group-hover:text-primary-700">
+                            Lihat album <Icon name="chevron" className="size-4" />
+                          </span>
+                        </div>
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-neutral-200 px-6 py-14 text-center">
+                <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-neutral-50 text-neutral-400">
+                  <Icon name="image" />
+                </span>
+                <h2 className="mt-3 font-semibold text-neutral-800">
+                  {query ? 'Album tidak ditemukan' : 'Belum ada album dokumentasi'}
+                </h2>
+                <p className="mt-1 text-sm text-neutral-500">
+                  {query ? 'Coba kata kunci lain untuk mencari dokumentasi.' : 'Mulai dengan menambahkan album dokumentasi kegiatan 17-an.'}
+                </p>
+              </div>
+            )}
+        </section>
+      ) : null}
 
       {selectedAlbum && (
         <AlbumPreview
@@ -874,9 +866,24 @@ export function DocumentationManagement({ role, userName }: { role: 'admin' | 'p
 
       <CreateAlbumModal
         isOpen={createModalOpen}
+        periodId={periodId}
         onClose={() => setCreateModalOpen(false)}
         onAlbumCreated={() => loadData(false)}
       />
+    </section>
+  );
+}
+
+export function DocumentationManagement({ role, userName }: { role: 'admin' | 'panitia'; userName: string }) {
+  return (
+    <ManagementLayout role={role} userName={userName} title="Dokumentasi" activeItem="documentation">
+      <div className="space-y-7 lg:space-y-9">
+        <div>
+          <p className="text-sm font-medium text-primary-600">Ruang {role === 'admin' ? 'Administrator' : 'Panitia'}</p>
+          <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-neutral-900 sm:text-[32px]">Dokumentasi</h1>
+        </div>
+        <DocumentationSection />
+      </div>
     </ManagementLayout>
   );
 }

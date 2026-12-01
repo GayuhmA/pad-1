@@ -4,8 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AlbumGallery } from '@/components/AlbumGallery';
-import { type AlbumPhoto, getAlbumPhotos } from '@/lib/data/album-photos';
-import { DAFTAR_ALBUM, getAlbumBySlug } from '@/lib/data/histori';
+import type { AlbumPhoto } from '@/types/album';
 import { SESSION_COOKIE } from '@/lib/server/auth';
 import { backendGetAlbumDetail } from '@/lib/server/dokumentasi';
 
@@ -14,10 +13,6 @@ interface AlbumPageProps {
 }
 
 export const dynamicParams = true;
-
-export function generateStaticParams() {
-  return DAFTAR_ALBUM.map(({ slug }) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: AlbumPageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -35,16 +30,8 @@ export async function generateMetadata({ params }: AlbumPageProps): Promise<Meta
         };
       }
     } catch {
-      // Fall through to fallback
+      // Fall through to default metadata
     }
-  }
-
-  const album = getAlbumBySlug(slug);
-  if (album) {
-    return {
-      title: `Dokumentasi ${album.judul} | PAD`,
-      description: album.deskripsi,
-    };
   }
 
   return {
@@ -78,15 +65,12 @@ export default async function AlbumPage({ params }: AlbumPageProps) {
           }));
       }
     } catch {
-      // Fall through to fallback
+      // Handled by notFound() below
     }
   }
 
   if (!title) {
-    const album = getAlbumBySlug(slug);
-    if (!album) notFound();
-    title = album.judul;
-    photos = getAlbumPhotos(album.slug, album.judul);
+    notFound();
   }
 
   return (

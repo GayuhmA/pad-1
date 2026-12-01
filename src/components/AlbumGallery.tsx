@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import type { AlbumPhoto } from '@/lib/data/album-photos';
+import type { AlbumPhoto } from '@/types/album';
 import { downloadImage } from '@/lib/download-image';
 import { AlbumLightbox } from '@/components/AlbumLightbox';
 

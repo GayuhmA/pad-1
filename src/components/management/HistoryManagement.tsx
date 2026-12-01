@@ -6,6 +6,7 @@ import {
   DashboardHistoryDetailSkeleton,
   DashboardHistorySkeleton,
 } from '@/components/management/DashboardLoadingSkeleton';
+import { DocumentationSection } from '@/components/management/DocumentationManagement';
 import { Icon, ManagementLayout } from '@/components/management/ManagementDashboard';
 import { Modal } from '@/components/Modal';
 import {
@@ -924,6 +925,8 @@ export function HistoryManagement({
                     <span>{displayTitle}</span>
                   </footer>
                 </section>
+
+                <DocumentationSection periodId={effectivePeriodId} embedded />
               </>
             )}
           </>

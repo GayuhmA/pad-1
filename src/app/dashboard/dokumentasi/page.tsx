@@ -1,5 +1,5 @@
-import { ManagementRoute } from '@/components/management/ManagementRoute';
+import { redirect } from 'next/navigation';
 
 export default function DocumentationPage() {
-  return <ManagementRoute page="documentation" />;
+  redirect('/dashboard/histori');
 }
