@@ -284,7 +284,11 @@ function WargaFormModal({
           <label className="space-y-1.5 sm:col-span-2">
             <span className="text-sm font-medium text-neutral-700">Nomor HP / WhatsApp</span>
             <input
-              maxLength={25}
+              type="tel"
+              inputMode="tel"
+              maxLength={16}
+              pattern="(?:\+?62|0)8[0-9]{7,12}"
+              title="Masukkan nomor WhatsApp yang valid (contoh: 081234567890 atau +6281234567890)."
               value={form.no_hp}
               onChange={(event) => setForm({ ...form, no_hp: event.target.value })}
               placeholder="Contoh: 081234567890"

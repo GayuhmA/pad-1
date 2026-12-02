@@ -65,6 +65,24 @@ function optionalTrimmedString(value: unknown): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+const WHATSAPP_PHONE_REGEX = /^(?:\+?62|0)8[0-9]{7,12}$/;
+
+function validateOptionalWargaPhone(value: unknown, allowEmptyString: boolean): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new ManagementAdminError(422, 'Nomor HP / WhatsApp tidak valid.');
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return allowEmptyString ? '' : undefined;
+  if (!WHATSAPP_PHONE_REGEX.test(trimmed)) {
+    throw new ManagementAdminError(
+      422,
+      'Format nomor HP / WhatsApp tidak valid (contoh: 081234567890 atau +6281234567890).',
+    );
+  }
+  return trimmed;
+}
+
 export function validateCreateWargaBody(body: Record<string, unknown>): CreateWargaInput {
   const idRt = Number(body.id_rt);
   const nik = optionalTrimmedString(body.nik);
@@ -89,6 +107,8 @@ export function validateCreateWargaBody(body: Record<string, unknown>): CreateWa
     throw new ManagementAdminError(422, 'Format tanggal lahir harus YYYY-MM-DD.');
   }
 
+  const noHp = validateOptionalWargaPhone(body.no_hp, false);
+
   const status = body.status as AccountStatus | undefined;
   if (status !== undefined && status !== 'Aktif' && status !== 'Nonaktif') {
     throw new ManagementAdminError(422, 'Status warga harus Aktif atau Nonaktif.');
@@ -101,7 +121,7 @@ export function validateCreateWargaBody(body: Record<string, unknown>): CreateWa
     jenis_kelamin: jenisKelamin,
     ...(optionalTrimmedString(body.tempat_lahir) ? { tempat_lahir: optionalTrimmedString(body.tempat_lahir) } : {}),
     ...(tanggalLahir ? { tanggal_lahir: tanggalLahir } : {}),
-    ...(optionalTrimmedString(body.no_hp) ? { no_hp: optionalTrimmedString(body.no_hp) } : {}),
+    ...(noHp ? { no_hp: noHp } : {}),
     ...(optionalTrimmedString(body.alamat) ? { alamat: optionalTrimmedString(body.alamat) } : {}),
     ...(status ? { status } : {}),
   };
@@ -149,7 +169,8 @@ export function validateUpdateWargaBody(body: Record<string, unknown>): UpdateWa
     payload.status = body.status;
   }
   if (typeof body.tempat_lahir === 'string') payload.tempat_lahir = body.tempat_lahir.trim();
-  if (typeof body.no_hp === 'string') payload.no_hp = body.no_hp.trim();
+  const validatedPhone = validateOptionalWargaPhone(body.no_hp, true);
+  if (validatedPhone !== undefined) payload.no_hp = validatedPhone;
   if (typeof body.alamat === 'string') payload.alamat = body.alamat.trim();
 
   if (Object.keys(payload).length === 0) {

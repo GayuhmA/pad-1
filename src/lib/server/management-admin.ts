@@ -326,11 +326,34 @@ function buildRtRwData(rwRaw: unknown, rtRaw: unknown): { rwList: RwItem[]; rtLi
   return { rwList, rtList, rtMap };
 }
 
-/** Fetches citizen directory alongside RT and RW reference options for Admin management. */
-export async function backendGetAdminWarga(
-  token: string,
-  filters?: { search?: string; id_rt?: number; status?: AccountStatus },
-): Promise<ManagementWargaResponse> {
+const MAX_WARGA_PAGES = 40;
+
+function extractPaginationMeta(dataValue: unknown): { lastPage: number | null; nextPage: number | null } {
+  const obj = optionalRecord(dataValue);
+  if (!obj) return { lastPage: null, nextPage: null };
+
+  const metaObj = optionalRecord(obj.meta);
+  const lastPage = positiveId(obj.last_page ?? metaObj?.last_page);
+
+  const linksObj = optionalRecord(obj.links);
+  const rawNextUrl = optionalText(obj.next_page_url ?? linksObj?.next);
+  let nextPage: number | null = null;
+  if (rawNextUrl) {
+    try {
+      const parsed = new URL(rawNextUrl, 'https://placeholder.local');
+      nextPage = positiveId(parsed.searchParams.get('page'));
+    } catch {
+      nextPage = null;
+    }
+  }
+
+  return { lastPage, nextPage };
+}
+
+function buildWargaQuery(
+  filters: { search?: string; id_rt?: number; status?: AccountStatus } | undefined,
+  page: number,
+): string {
   const params = new URLSearchParams();
   if (filters?.search?.trim()) params.set('search', filters.search.trim());
   if (filters?.id_rt && Number.isSafeInteger(filters.id_rt) && filters.id_rt > 0) {
@@ -339,19 +362,64 @@ export async function backendGetAdminWarga(
   if (filters?.status === 'Aktif' || filters?.status === 'Nonaktif') {
     params.set('status', filters.status);
   }
-  const query = params.toString() ? `?${params.toString()}` : '';
+  params.set('per_page', '100');
+  if (page > 1) params.set('page', String(page));
+  return `?${params.toString()}`;
+}
 
-  const [wargaRaw, rtRaw, rwRaw] = await Promise.all([
-    performRequest(`/api/admin/warga${query}`, token),
+async function fetchAllWargaRows(
+  token: string,
+  filters?: { search?: string; id_rt?: number; status?: AccountStatus },
+): Promise<{ message: string | null; rows: Record<string, unknown>[] }> {
+  const firstRaw = await performRequest(`/api/admin/warga${buildWargaQuery(filters, 1)}`, token);
+  const firstEnv = readEnvelope(firstRaw, 'daftar warga');
+  const rows = [...extractList(firstEnv.data)];
+  const { lastPage, nextPage } = extractPaginationMeta(firstEnv.data);
+
+  if (lastPage && lastPage > 1) {
+    const cappedLastPage = Math.min(lastPage, MAX_WARGA_PAGES);
+    const restPages = await Promise.all(
+      Array.from({ length: cappedLastPage - 1 }, async (_, index) => {
+        const pageRaw = await performRequest(`/api/admin/warga${buildWargaQuery(filters, index + 2)}`, token);
+        return extractList(readEnvelope(pageRaw, 'daftar warga').data);
+      }),
+    );
+    for (const pageRows of restPages) rows.push(...pageRows);
+  } else if (!lastPage && nextPage && nextPage > 1) {
+    let currentNext: number | null = nextPage;
+    let fetchedPages = 1;
+    while (currentNext && currentNext > fetchedPages && fetchedPages < MAX_WARGA_PAGES) {
+      const pageRaw = await performRequest(`/api/admin/warga${buildWargaQuery(filters, currentNext)}`, token);
+      const pageEnv = readEnvelope(pageRaw, 'daftar warga');
+      rows.push(...extractList(pageEnv.data));
+      fetchedPages = currentNext;
+      currentNext = extractPaginationMeta(pageEnv.data).nextPage;
+    }
+  }
+
+  return { message: optionalText(firstEnv.message), rows };
+}
+
+/** Fetches citizen directory alongside RT and RW reference options for Admin management. */
+export async function backendGetAdminWarga(
+  token: string,
+  filters?: { search?: string; id_rt?: number; status?: AccountStatus },
+): Promise<ManagementWargaResponse> {
+  const [wargaResult, rtRaw, rwRaw] = await Promise.all([
+    fetchAllWargaRows(token, filters),
     performRequest('/api/admin/rt', token).catch(() => ({ success: true, data: [] })),
     performRequest('/api/admin/rw', token).catch(() => ({ success: true, data: [] })),
   ]);
 
   const { rwList, rtList, rtMap } = buildRtRwData(rwRaw, rtRaw);
-  const wargaEnv = readEnvelope(wargaRaw, 'daftar warga');
-  const warga = extractList(wargaEnv.data)
+  const seenIds = new Set<number>();
+  const warga = wargaResult.rows
     .map((item) => normalizeWargaItem(item, rtMap))
-    .filter((item): item is WargaItem => item !== null);
+    .filter((item): item is WargaItem => {
+      if (!item || seenIds.has(item.id_warga)) return false;
+      seenIds.add(item.id_warga);
+      return true;
+    });
 
   const aktifCount = warga.filter((item) => item.status === 'Aktif').length;
   const nonaktifCount = warga.filter((item) => item.status === 'Nonaktif').length;
@@ -364,7 +432,7 @@ export async function backendGetAdminWarga(
 
   return {
     success: true,
-    message: optionalText(wargaEnv.message) ?? 'Daftar warga berhasil ditampilkan.',
+    message: wargaResult.message ?? 'Daftar warga berhasil ditampilkan.',
     data: { warga, rtList, rwList, metrics },
   };
 }

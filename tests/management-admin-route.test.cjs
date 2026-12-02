@@ -112,6 +112,58 @@ test('GET /api/dashboard/warga rejects unauthenticated requests and normalizes c
   });
 });
 
+test('GET /api/dashboard/warga aggregates all paginated backend pages safely', async () => {
+  const seenUrls = [];
+  global.fetch = async (url) => {
+    const str = String(url);
+    seenUrls.push(str);
+    if (str.endsWith('/api/admin/rw')) {
+      return Response.json({ success: true, data: [{ id_rw: 1, nomor_rw: '001', nama_rw: 'RW 001' }] });
+    }
+    if (str.endsWith('/api/admin/rt')) {
+      return Response.json({ success: true, data: [{ id_rt: 2, id_rw: 1, nomor_rt: '002', nama_rt: 'RT 002' }] });
+    }
+    if (str.includes('/api/admin/warga') && str.includes('page=2')) {
+      return Response.json({
+        success: true,
+        data: {
+          current_page: 2,
+          last_page: 2,
+          next_page_url: null,
+          data: [
+            { id_warga: 10, id_rt: 2, nik: '3276010101900001', nama: 'Budi Santoso', jenis_kelamin: 'L', status: 'Aktif' },
+            { id_warga: 16, id_rt: 2, nik: '3276010101900016', nama: 'Warga Halaman 2', jenis_kelamin: 'P', status: 'Aktif' },
+          ],
+        },
+      });
+    }
+    if (str.includes('/api/admin/warga')) {
+      return Response.json({
+        success: true,
+        data: {
+          current_page: 1,
+          last_page: 2,
+          next_page_url: 'https://evil.example/api/admin/warga?page=2',
+          data: [
+            { id_warga: 10, id_rt: 2, nik: '3276010101900001', nama: 'Budi Santoso', jenis_kelamin: 'L', status: 'Aktif' },
+          ],
+        },
+      });
+    }
+    throw new Error(`Unexpected url ${str}`);
+  };
+
+  const res = await getWarga(getReq('/api/dashboard/warga'));
+  assert.equal(res.status, 200);
+  const payload = await res.json();
+  assert.equal(payload.data.warga.length, 2);
+  assert.deepEqual(payload.data.warga.map((w) => w.id_warga), [10, 16]);
+  assert.equal(payload.data.metrics.totalWarga, 2);
+  assert.ok(seenUrls.some((u) => u === 'https://backend.example/api/admin/warga?per_page=100'));
+  assert.ok(seenUrls.some((u) => u === 'https://backend.example/api/admin/warga?per_page=100&page=2'));
+  assert.ok(!seenUrls.some((u) => u.includes('evil.example')));
+});
+
 test('POST /api/dashboard/warga enforces origin/validation and extracts created account credentials', async () => {
   const crossOrigin = mutateReq('/api/dashboard/warga', 'POST', { id_rt: 1 }, 'admin-token', 'https://evil.example');
   assert.equal((await createWarga(crossOrigin)).status, 403);
@@ -123,6 +175,24 @@ test('POST /api/dashboard/warga enforces origin/validation and extracts created 
     jenis_kelamin: 'L',
   });
   assert.equal((await createWarga(badNik)).status, 422);
+
+  const badPhone = mutateReq('/api/dashboard/warga', 'POST', {
+    id_rt: 1,
+    nik: '3276010101900099',
+    nama: 'Budi',
+    jenis_kelamin: 'L',
+    no_hp: 'abc',
+  });
+  assert.equal((await createWarga(badPhone)).status, 422);
+
+  const shortPhone = mutateReq('/api/dashboard/warga', 'POST', {
+    id_rt: 1,
+    nik: '3276010101900099',
+    nama: 'Budi',
+    jenis_kelamin: 'L',
+    no_hp: '08123',
+  });
+  assert.equal((await createWarga(shortPhone)).status, 422);
 
   let sentBody = null;
   global.fetch = async (url, init) => {
