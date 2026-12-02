@@ -8,6 +8,7 @@ export const queryKeys = {
     ['transparansi-iuran', params] as const,
   pengaturanPembayaran: ['pengaturan-pembayaran'] as const,
   activeLogo: ['logo-aktif'] as const,
+  activeBanner: ['banner-aktif'] as const,
   historiList: ['histori', 'list'] as const,
   historiDetail: (id: number) => ['histori', 'detail', id] as const,
   albums: (periodeId?: number | null) => ['albums', periodeId ?? 'all'] as const,
@@ -45,5 +46,7 @@ export const queryKeys = {
     ['management', 'histori', 'detail', id] as const,
   managementLogo: (params?: { search?: string; status?: string }) =>
     ['management', 'logo', params ?? {}] as const,
+  managementBanner: (params?: { search?: string; status?: string }) =>
+    ['management', 'banner', params ?? {}] as const,
 } as const;
 

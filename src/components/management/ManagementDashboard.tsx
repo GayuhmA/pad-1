@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useAuthStore } from '@/stores/auth-store';
 import { DashboardOverviewSkeleton } from '@/components/management/DashboardLoadingSkeleton';
+import { BannerManagementModal } from '@/components/management/BannerManagementModal';
 import { LogoManagementModal } from '@/components/management/LogoManagementModal';
 import { createMatch, getManagementDashboard, getMatchOptions } from '@/lib/api/management-dashboard';
 import { ApiRequestError } from '@/lib/api/client';
@@ -466,6 +467,7 @@ export function ManagementDashboard({ role, userName }: { role: Role; userName: 
   const isAdmin = role === 'admin';
   const [tanggal, setTanggal] = useState(jakartaToday);
   const [showMatchModal, setShowMatchModal] = useState(false);
+  const [showBannerModal, setShowBannerModal] = useState(false);
   const [showLogoModal, setShowLogoModal] = useState(false);
 
   const dashboardQuery = useQuery({
@@ -498,18 +500,29 @@ export function ManagementDashboard({ role, userName }: { role: Role; userName: 
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
       <div><p className="mb-2 text-sm font-medium text-primary-600">{isAdmin ? 'Pusat kendali acara' : 'Selamat datang kembali'}</p><h1 className="text-[26px] font-semibold tracking-tight text-neutral-900 sm:text-[32px]">{isAdmin ? 'Dashboard Admin' : 'Selamat Datang, Panitia'}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500">Semua yang perlu Anda pantau untuk menjaga acara berjalan lancar.</p></div>
       {isAdmin && (
-        <button
-          type="button"
-          onClick={() => setShowLogoModal(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 text-sm font-semibold text-primary-700 shadow-2xs transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-        >
-          <Icon name="image" className="size-4.5 text-primary-600" />
-          Ganti Logo
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowBannerModal(true)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 text-sm font-semibold text-primary-700 shadow-2xs transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          >
+            <Icon name="edit" className="size-4.5 text-primary-600" />
+            Kelola Banner
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLogoModal(true)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary-200 bg-white px-4 text-sm font-semibold text-primary-700 shadow-2xs transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          >
+            <Icon name="image" className="size-4.5 text-primary-600" />
+            Ganti Logo
+          </button>
+        </div>
       )}
     </div>
     <ManagementContent data={dashboard} tanggal={displayedTanggal} loading={loading} error={loadError} onRetry={refresh} onDateChange={handleDateChange} onAddMatch={() => setShowMatchModal(true)} />
     {showMatchModal && <MatchFormModal onClose={() => setShowMatchModal(false)} onCreated={handleMatchCreated} />}
+    {isAdmin && showBannerModal && <BannerManagementModal isOpen={showBannerModal} onClose={() => setShowBannerModal(false)} />}
     {isAdmin && <LogoManagementModal isOpen={showLogoModal} onClose={() => setShowLogoModal(false)} />}
   </ManagementLayout>;
 }
