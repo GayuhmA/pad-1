@@ -66,11 +66,6 @@ function isEligibleForCategory(category: string, age: number | null): boolean {
   return true;
 }
 
-function isGenericDescription(value: string | null): boolean {
-  return value !== null
-    && /^perlombaan dalam rangka hut ri ke-\d+$/.test(normalize(value).replace(/\.$/, ""));
-}
-
 function matchesStatus(lomba: Lomba, status: StatusFilter, now: Date): boolean {
   if (status === "Semua") return true;
   if (lomba.jadwal.length === 0) return false;
@@ -397,58 +392,67 @@ export default function LombaPage() {
                     const isAgeEligible = isEligibleForCategory(category, residentAge);
                     const canRegister = allowRegistration && isOpen && !lomba.sudah_mendaftar && isAgeEligible;
                     return (
-                      <article key={lomba.id_lomba} className="flex flex-col rounded-2xl bg-white p-6 shadow-sm">
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap gap-2">
-                            {lomba.kategori && <Badge variant="soft" color="secondary">{lomba.kategori.nama_kategori}</Badge>}
+                      <article
+                        key={lomba.id_lomba}
+                        className="flex h-full flex-col justify-between rounded-2xl border border-primary-100/80 bg-white p-6 shadow-xs transition-shadow hover:shadow-md"
+                      >
+                        <div>
+                          <div className="mb-4 flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-2">
+                              {lomba.kategori && <Badge variant="soft" color="secondary">{lomba.kategori.nama_kategori}</Badge>}
+                            </div>
+                            <Badge variant="solid" color={isOpen ? "success" : "neutral"}>{lomba.status}</Badge>
                           </div>
-                          <Badge variant="solid" color={isOpen ? "success" : "neutral"}>{lomba.status}</Badge>
-                        </div>
 
-                        <h3 className="mb-1 text-h6 font-bold leading-tight text-primary-600 md:text-h4">{lomba.nama_lomba}</h3>
-                        <p className="mb-4 text-body-3 font-semibold text-primary-600">
-                          {jadwal ? formatTanggalIndonesia(jadwal.tanggal) : "Jadwal belum tersedia"}
-                        </p>
-                        {lomba.deskripsi && !isGenericDescription(lomba.deskripsi) && (
-                          <p className="mb-5 line-clamp-3 text-body-2 text-neutral-600">{lomba.deskripsi}</p>
-                        )}
-
-                        <div className="mb-6 flex flex-col gap-3 rounded-xl bg-primary-100 p-4">
-                          <div className="flex items-center gap-3">
-                            <Image src="/icons/groups.svg" alt="" width={20} height={20} />
-                            <span className="text-body-3 font-semibold text-primary-600">
-                              {lomba.jenis_pendaftaran}
-                              {lomba.jenis_pendaftaran === "Beregu" && lomba.batas_anggota_tim
-                                ? ` · Maks. ${lomba.batas_anggota_tim} anggota/regu`
-                                : ""}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <Image src="/icons/location.svg" alt="" width={20} height={20} />
-                            <span className="text-body-3 font-semibold text-primary-600">{jadwal?.lokasi ?? "Lokasi belum tersedia"}</span>
+                          <h3 className="text-h6 font-bold leading-snug text-primary-600 md:text-[26px]">
+                            {lomba.nama_lomba}
+                          </h3>
+                          <div className="mt-2.5 flex items-center gap-2 text-body-3 font-semibold text-neutral-600">
+                            <Image src="/icons/calendar-date.svg" alt="" width={16} height={16} className="shrink-0 opacity-80" />
+                            <span>{jadwal ? formatTanggalIndonesia(jadwal.tanggal) : "Jadwal belum tersedia"}</span>
                           </div>
                         </div>
 
-                        <Button
-                          variant="solid"
-                          color={canRegister ? "primary" : "neutral"}
-                          size="L"
-                          className="mt-auto w-full font-bold"
-                          disabled={!canRegister}
-                          onClick={() => {
-                            if (allowRegistration) setSelectedLomba(lomba);
-                          }}
-                        >
-                          {isManagementUser
-                            ? "Khusus Warga"
-                            : lomba.sudah_mendaftar
-                              ? "Sudah Terdaftar"
-                              : !isAgeEligible && isOpen
-                                ? "Tidak Sesuai Umur"
-                                : isOpen
-                                  ? "Daftar Sekarang"
-                                  : "Pendaftaran Ditutup"}
-                        </Button>
+                        <div className="mt-6 flex flex-col gap-4">
+                          <div className="flex flex-col gap-2.5 rounded-xl bg-primary-100/70 p-4">
+                            <div className="flex items-center gap-3">
+                              <Image src="/icons/groups.svg" alt="" width={18} height={18} className="shrink-0" />
+                              <span className="min-w-0 truncate text-body-3 font-semibold text-primary-700">
+                                {lomba.jenis_pendaftaran}
+                                {lomba.jenis_pendaftaran === "Beregu" && lomba.batas_anggota_tim
+                                  ? ` · Maks. ${lomba.batas_anggota_tim} anggota/regu`
+                                  : ""}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Image src="/icons/location.svg" alt="" width={18} height={18} className="shrink-0" />
+                              <span className="min-w-0 truncate text-body-3 font-semibold text-primary-700">
+                                {jadwal?.lokasi ?? "Lokasi belum tersedia"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <Button
+                            variant="solid"
+                            color={canRegister ? "primary" : "neutral"}
+                            size="L"
+                            className="w-full font-bold"
+                            disabled={!canRegister}
+                            onClick={() => {
+                              if (allowRegistration) setSelectedLomba(lomba);
+                            }}
+                          >
+                            {isManagementUser
+                              ? "Khusus Warga"
+                              : lomba.sudah_mendaftar
+                                ? "Sudah Terdaftar"
+                                : !isAgeEligible && isOpen
+                                  ? "Tidak Sesuai Umur"
+                                  : isOpen
+                                    ? "Daftar Sekarang"
+                                    : "Pendaftaran Ditutup"}
+                          </Button>
+                        </div>
                       </article>
                     );
                   })}
