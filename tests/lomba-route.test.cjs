@@ -178,7 +178,9 @@ test('registration history forwards the session and normalizes the backend paylo
       catatan: null,
       id_tim: null,
       nama_tim: null,
+      status_tim: null,
       jumlah_anggota: 0,
+      info_tim: null,
       lomba: {
         id_lomba: 3,
         nama_lomba: 'Futsal Sarung',
@@ -193,6 +195,81 @@ test('registration history forwards the session and normalizes the backend paylo
         }],
       },
     }],
+  });
+});
+
+test('registration history normalizes info_tim, anggota_tim, and status_tim payloads', async () => {
+  const teamHistoryPayload = {
+    success: true,
+    message: 'Daftar riwayat pendaftaran lomba berhasil diambil.',
+    data: [
+      {
+        id_pendaftaran: 10,
+        tanggal_daftar: '2026-11-05T17:19:22.000000Z',
+        status: 'Menunggu',
+        catatan: null,
+        status_tim: 'Menunggu Pembentukan Tim',
+        info_tim: {
+          id_tim: null,
+          nama_tim: null,
+          status_tim: 'Menunggu Pembentukan Tim',
+          anggota_tim: [],
+        },
+        lomba: {
+          id_lomba: 3,
+          nama_lomba: 'Futsal Sarung',
+          jenis_pendaftaran: 'Beregu',
+          kategori: { id_kategori: 1, nama_kategori: 'Dewasa' },
+          jadwal: [],
+        },
+      },
+      {
+        id_pendaftaran: 11,
+        tanggal_daftar: '2026-11-06T10:00:00.000000Z',
+        status: 'Berhasil',
+        catatan: null,
+        info_tim: {
+          id_tim: 7,
+          nama_tim: 'Tim Garuda',
+          status_tim: 'Tim Terbentuk',
+          anggota_tim: [
+            { id_warga: 3, nama: 'Budi Santoso', rt: '01', rw: '02', no_hp: '08123456789', is_ketua: true },
+            { warga: { id_warga: 4, nama_warga: 'Andi Wijaya', nomor_rt: 2, nomor_rw: 3 } },
+            'Citra Lestari',
+          ],
+        },
+        lomba: {
+          id_lomba: 4,
+          nama_lomba: 'Tarik Tambang',
+          jenis_pendaftaran: 'Beregu',
+          kategori: null,
+          jadwal: [],
+        },
+      },
+    ],
+  };
+
+  global.fetch = async () => Response.json(teamHistoryPayload);
+  const response = await getRiwayatPendaftaran(getPendaftaranRequest());
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.data[0].status_tim, 'Menunggu Pembentukan Tim');
+  assert.equal(body.data[0].info_tim.id_tim, null);
+  assert.deepEqual(body.data[0].info_tim.anggota_tim, []);
+
+  assert.equal(body.data[1].id_tim, 7);
+  assert.equal(body.data[1].nama_tim, 'Tim Garuda');
+  assert.equal(body.data[1].status_tim, 'Tim Terbentuk');
+  assert.equal(body.data[1].jumlah_anggota, 3);
+  assert.deepEqual(body.data[1].info_tim, {
+    id_tim: 7,
+    nama_tim: 'Tim Garuda',
+    status_tim: 'Tim Terbentuk',
+    anggota_tim: [
+      { id_warga: 3, nama: 'Budi Santoso', no_hp: '08123456789', rt: '01', rw: '02', peran: 'Ketua Tim', status: null },
+      { id_warga: 4, nama: 'Andi Wijaya', no_hp: null, rt: '2', rw: '3', peran: null, status: null },
+      { id_warga: null, nama: 'Citra Lestari', no_hp: null, rt: null, rw: null, peran: null, status: null },
+    ],
   });
 });
 

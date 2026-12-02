@@ -16,6 +16,23 @@ export interface RingkasanLombaPendaftaran {
   jadwal: RiwayatJadwalLomba[];
 }
 
+export interface AnggotaTim {
+  id_warga: number | null;
+  nama: string;
+  no_hp: string | null;
+  rt: string | null;
+  rw: string | null;
+  peran: string | null;
+  status: string | null;
+}
+
+export interface InfoTim {
+  id_tim: number | null;
+  nama_tim: string | null;
+  status_tim: string | null;
+  anggota_tim: AnggotaTim[];
+}
+
 export interface RiwayatPendaftaran {
   id_pendaftaran: number;
   tanggal_daftar: string;
@@ -23,7 +40,9 @@ export interface RiwayatPendaftaran {
   catatan: string | null;
   id_tim: number | null;
   nama_tim: string | null;
+  status_tim: string | null;
   jumlah_anggota: number;
+  info_tim: InfoTim | null;
   lomba: RingkasanLombaPendaftaran;
 }
 

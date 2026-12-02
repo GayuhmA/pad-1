@@ -3,7 +3,9 @@ import 'server-only';
 import { Agent } from 'undici';
 import { isValidIsoDate } from '@/lib/lomba-date';
 import type {
+  AnggotaTim,
   BatalkanPendaftaranResponse,
+  InfoTim,
   RingkasanLombaPendaftaran,
   RiwayatJadwalLomba,
   RiwayatPendaftaran,
@@ -36,9 +38,14 @@ function integer(value: unknown): number {
   return value as number;
 }
 
-function nullableInteger(value: unknown): number | null {
-  if (value !== null && !Number.isInteger(value)) invalidResponse();
-  return value as number | null;
+function optionalNullableInteger(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    if (Number.isSafeInteger(parsed)) return parsed;
+  }
+  if (!Number.isInteger(value)) invalidResponse();
+  return value as number;
 }
 
 function nonEmptyString(value: unknown): string {
@@ -49,6 +56,18 @@ function nonEmptyString(value: unknown): string {
 function nullableString(value: unknown): string | null {
   if (value !== null && typeof value !== 'string') invalidResponse();
   return value as string | null;
+}
+
+function optionalNullableString(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') invalidResponse();
+  return value.trim() ? value : null;
+}
+
+function optionalTextOrNumber(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  return null;
 }
 
 function isoTimestamp(value: unknown): string {
@@ -103,17 +122,117 @@ function competition(value: unknown): RingkasanLombaPendaftaran {
   };
 }
 
+function optionalRecord(value: unknown): Record<string, unknown> | null {
+  if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  return value as Record<string, unknown>;
+}
+
+function parseTeamMember(value: unknown, index: number): AnggotaTim {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return {
+      id_warga: null,
+      nama: trimmed || `Anggota ${index + 1}`,
+      no_hp: null,
+      rt: null,
+      rw: null,
+      peran: null,
+      status: null,
+    };
+  }
+
+  const raw = record(value);
+  const wargaObj = optionalRecord(raw.warga);
+  const rtObj = optionalRecord(raw.rt) ?? optionalRecord(wargaObj?.rt);
+  const rwObj = optionalRecord(raw.rw) ?? optionalRecord(wargaObj?.rw);
+
+  const nama =
+    optionalTextOrNumber(raw.nama) ??
+    optionalTextOrNumber(raw.nama_warga) ??
+    optionalTextOrNumber(raw.nama_lengkap) ??
+    optionalTextOrNumber(raw.nama_peserta) ??
+    optionalTextOrNumber(wargaObj?.nama) ??
+    optionalTextOrNumber(wargaObj?.nama_warga) ??
+    optionalTextOrNumber(wargaObj?.nama_lengkap) ??
+    `Anggota ${index + 1}`;
+
+  const rtValue =
+    optionalTextOrNumber(raw.nomor_rt) ??
+    optionalTextOrNumber(raw.rt) ??
+    optionalTextOrNumber(rtObj?.nomor_rt) ??
+    optionalTextOrNumber(wargaObj?.nomor_rt) ??
+    optionalTextOrNumber(wargaObj?.rt);
+
+  const rwValue =
+    optionalTextOrNumber(raw.nomor_rw) ??
+    optionalTextOrNumber(raw.rw) ??
+    optionalTextOrNumber(rwObj?.nomor_rw) ??
+    optionalTextOrNumber(wargaObj?.nomor_rw) ??
+    optionalTextOrNumber(wargaObj?.rw);
+
+  const isLeader = raw.is_ketua === true || raw.ketua === true || raw.is_leader === true;
+  const peran =
+    optionalTextOrNumber(raw.peran) ??
+    optionalTextOrNumber(raw.role) ??
+    optionalTextOrNumber(raw.jabatan) ??
+    (isLeader ? 'Ketua Tim' : null);
+
+  return {
+    id_warga: optionalNullableInteger(raw.id_warga ?? wargaObj?.id_warga ?? raw.id_anggota ?? raw.id),
+    nama,
+    no_hp: optionalTextOrNumber(raw.no_hp ?? raw.no_telp ?? wargaObj?.no_hp ?? wargaObj?.no_telp),
+    rt: rtValue,
+    rw: rwValue,
+    peran,
+    status: optionalTextOrNumber(raw.status ?? raw.status_pendaftaran),
+  };
+}
+
+function parseInfoTim(
+  value: unknown,
+  rootStatusTim: string | null,
+  fallbackMembers: unknown[],
+): InfoTim | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+
+  if (raw.anggota_tim !== undefined && raw.anggota_tim !== null && !Array.isArray(raw.anggota_tim)) {
+    invalidResponse();
+  }
+  const rawMembers = Array.isArray(raw.anggota_tim) ? raw.anggota_tim : fallbackMembers;
+
+  return {
+    id_tim: optionalNullableInteger(raw.id_tim),
+    nama_tim: optionalNullableString(raw.nama_tim),
+    status_tim: optionalNullableString(raw.status_tim) ?? rootStatusTim,
+    anggota_tim: rawMembers.map(parseTeamMember),
+  };
+}
+
 function registration(value: unknown): RiwayatPendaftaran {
   const item = record(value);
-  if (!Array.isArray(item.anggota)) invalidResponse();
+  if (item.anggota !== undefined && item.anggota !== null && !Array.isArray(item.anggota)) {
+    invalidResponse();
+  }
+  const fallbackMembers = Array.isArray(item.anggota) ? item.anggota : [];
+  const rootStatusTim = optionalNullableString(item.status_tim);
+  const infoTim = parseInfoTim(item.info_tim, rootStatusTim, fallbackMembers);
+  const idTim = infoTim?.id_tim ?? optionalNullableInteger(item.id_tim);
+  const namaTim = infoTim?.nama_tim ?? optionalNullableString(item.nama_tim);
+  const statusTim = rootStatusTim ?? infoTim?.status_tim ?? null;
+
   return {
     id_pendaftaran: integer(item.id_pendaftaran),
     tanggal_daftar: isoTimestamp(item.tanggal_daftar),
     status: nonEmptyString(item.status),
     catatan: nullableString(item.catatan),
-    id_tim: nullableInteger(item.id_tim),
-    nama_tim: nullableString(item.nama_tim),
-    jumlah_anggota: item.anggota.length,
+    id_tim: idTim,
+    nama_tim: namaTim,
+    status_tim: statusTim,
+    jumlah_anggota: infoTim ? infoTim.anggota_tim.length : fallbackMembers.length,
+    info_tim: infoTim,
     lomba: competition(item.lomba),
   };
 }

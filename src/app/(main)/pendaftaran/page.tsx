@@ -79,6 +79,7 @@ export default function PendaftaranPage() {
   const [activeStatus, setActiveStatus] = useState("Semua");
   const [searchQuery, setSearchQuery] = useState("");
   const [cancelTarget, setCancelTarget] = useState<RiwayatPendaftaran | null>(null);
+  const [teamTarget, setTeamTarget] = useState<RiwayatPendaftaran | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -146,7 +147,8 @@ export default function PendaftaranPage() {
         item.lomba.nama_lomba,
         displayStatus(item),
         item.catatan ?? "",
-        item.nama_tim ?? "",
+        item.info_tim?.nama_tim ?? item.nama_tim ?? "",
+        item.status_tim ?? item.info_tim?.status_tim ?? "",
         item.lomba.kategori?.nama_kategori ?? "",
         item.lomba.jenis_pendaftaran,
         ...item.lomba.jadwal.map((schedule) => schedule.lokasi ?? ""),
@@ -266,6 +268,19 @@ export default function PendaftaranPage() {
                   const shownStatus = displayStatus(item);
                   const badge = statusBadge(shownStatus);
                   const canShowCancellation = normalize(item.status) === "menunggu";
+                  const isCancelled = normalize(item.status) === "dibatalkan";
+                  const effectiveTeamStatus = item.status_tim ?? item.info_tim?.status_tim ?? null;
+                  const isWaitingTeamFormation =
+                    !isCancelled &&
+                    normalize(effectiveTeamStatus ?? "") === "menunggu pembentukan tim";
+                  const hasTeamId =
+                    item.info_tim?.id_tim !== null && item.info_tim?.id_tim !== undefined;
+                  const canShowViewTeam = !isCancelled && !isWaitingTeamFormation && hasTeamId;
+                  const teamName =
+                    item.info_tim?.nama_tim ??
+                    item.nama_tim ??
+                    (hasTeamId ? `Tim #${item.info_tim!.id_tim}` : null);
+                  const teamMembers = item.info_tim?.anggota_tim ?? [];
                   return (
                     <article key={item.id_pendaftaran} className="rounded-2xl bg-white p-6 shadow-xs md:p-8">
                       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
@@ -301,14 +316,30 @@ export default function PendaftaranPage() {
                           Terdaftar {formatRegistrationDate(item.tanggal_daftar)}
                         </span>
 
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                          {item.lomba.jenis_pendaftaran === "Beregu" && item.id_tim !== null && (
-                            <div className="rounded-xl bg-green-50 px-4 py-3 text-body-3 text-green-800">
-                              <span>
-                                Regu: <strong>{item.nama_tim ?? `#${item.id_tim}`}</strong>
-                                {item.jumlah_anggota > 0 ? ` · ${item.jumlah_anggota} anggota` : ""}
-                              </span>
+                        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                          {isWaitingTeamFormation && (
+                            <div className="inline-flex items-center gap-2 rounded-xl border border-secondary-300 bg-secondary-100 px-4 py-2.5 text-body-3 font-semibold text-secondary-700">
+                              <span className="h-2 w-2 rounded-full bg-secondary-500" aria-hidden="true" />
+                              <span>{effectiveTeamStatus}</span>
                             </div>
+                          )}
+
+                          {canShowViewTeam && (
+                            <>
+                              <div className="rounded-xl bg-green-50 px-4 py-2.5 text-body-3 text-green-800">
+                                <span>
+                                  Tim: <strong>{teamName}</strong>
+                                  {teamMembers.length > 0 ? ` · ${teamMembers.length} anggota` : ""}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setTeamTarget(item)}
+                                className="rounded-xl border-2 border-primary-600 bg-white px-5 py-2 text-body-3 font-bold text-primary-600 transition-colors hover:bg-primary-10"
+                              >
+                                Lihat Tim
+                              </button>
+                            </>
                           )}
 
                           {canShowCancellation && (
@@ -340,6 +371,110 @@ export default function PendaftaranPage() {
           </>
         )}
       </div>
+
+      <Modal
+        isOpen={Boolean(teamTarget)}
+        onClose={() => setTeamTarget(null)}
+        ariaLabel="Detail tim"
+      >
+        {teamTarget && (
+          <div className="flex w-full flex-col gap-6 p-6 md:p-8">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-body-3 font-bold uppercase tracking-wide text-primary-600">
+                  Detail Tim
+                </p>
+                <h2 className="mt-1 text-h6 font-bold text-neutral-900 md:text-h4">
+                  {teamTarget.info_tim?.nama_tim ??
+                    teamTarget.nama_tim ??
+                    (teamTarget.info_tim?.id_tim !== null && teamTarget.info_tim?.id_tim !== undefined
+                      ? `Tim #${teamTarget.info_tim.id_tim}`
+                      : "Tim")}
+                </h2>
+                <p className="mt-1 text-body-2 text-neutral-600">
+                  {teamTarget.lomba.nama_lomba}
+                </p>
+              </div>
+              {(teamTarget.info_tim?.status_tim ?? teamTarget.status_tim) && (
+                <Badge variant="soft" color="success" className="shrink-0">
+                  {teamTarget.info_tim?.status_tim ?? teamTarget.status_tim}
+                </Badge>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-body-2 font-bold text-neutral-900">
+                  Daftar Anggota Tim
+                </h3>
+                <span className="text-body-3 font-semibold text-neutral-500">
+                  {(teamTarget.info_tim?.anggota_tim ?? []).length} anggota
+                </span>
+              </div>
+
+              {(teamTarget.info_tim?.anggota_tim ?? []).length === 0 ? (
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-6 text-center text-body-2 text-neutral-500">
+                  Daftar anggota tim belum tersedia.
+                </div>
+              ) : (
+                <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+                  {(teamTarget.info_tim?.anggota_tim ?? []).map((anggota, index) => {
+                    const wilayah = [
+                      anggota.rt ? `RT ${anggota.rt}` : null,
+                      anggota.rw ? `RW ${anggota.rw}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" / ");
+                    const subInfo = [wilayah, anggota.no_hp].filter(Boolean).join(" · ");
+
+                    return (
+                      <li
+                        key={anggota.id_warga ?? `${anggota.nama}-${index}`}
+                        className="flex items-center justify-between gap-3 px-4 py-3.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 text-body-3 font-bold text-primary-600">
+                            {index + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-body-2 font-semibold text-neutral-900">
+                              {anggota.nama}
+                            </p>
+                            {subInfo && (
+                              <p className="truncate text-body-4 text-neutral-500">
+                                {subInfo}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          {anggota.peran && (
+                            <Badge variant="soft" color="primary">
+                              {anggota.peran}
+                            </Badge>
+                          )}
+                          {anggota.status && (
+                            <Badge variant="soft" color="neutral">
+                              {anggota.status}
+                            </Badge>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-end">
+              <Button variant="solid" color="primary" size="L" onClick={() => setTeamTarget(null)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         isOpen={Boolean(cancelTarget)}
