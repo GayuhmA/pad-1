@@ -37,6 +37,11 @@ function integer(value: unknown): number {
   return value as number;
 }
 
+function nullableInteger(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  return integer(value);
+}
+
 function string(value: unknown): string {
   if (typeof value !== 'string') {
     throw new BerandaServiceError(502, 'Respons layanan beranda tidak valid. Silakan coba lagi.');
@@ -45,7 +50,7 @@ function string(value: unknown): string {
 }
 
 function nullableString(value: unknown): string | null {
-  if (value === null) return null;
+  if (value === null || value === undefined) return null;
   if (typeof value !== 'string') {
     throw new BerandaServiceError(502, 'Respons layanan beranda tidak valid. Silakan coba lagi.');
   }
@@ -59,17 +64,14 @@ function yearString(value: unknown): string {
 }
 
 function banner(value: unknown): BerandaBanner | null {
-  if (value === null) return null;
+  if (value === null || value === undefined) return null;
   const item = record(value);
-  if (item.logo !== null && typeof item.logo !== 'string') {
-    throw new BerandaServiceError(502, 'Respons layanan beranda tidak valid. Silakan coba lagi.');
-  }
   return {
-    id_periode: integer(item.id_periode),
+    id_periode: nullableInteger(item.id_periode),
     judul: string(item.judul),
     tahun: yearString(item.tahun),
     deskripsi: nullableString(item.deskripsi),
-    logo: item.logo,
+    logo: nullableString(item.logo),
   };
 }
 

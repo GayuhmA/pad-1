@@ -81,9 +81,23 @@ test('beranda rejects missing sessions and invalid dates before calling backend'
   assert.equal((await beranda(request('15-08-2026'))).status, 422);
 });
 
+test('beranda accepts omitted optional fields like babak and nullable banner id_periode', async () => {
+  const liveStyle = structuredClone(payload);
+  liveStyle.data.banner.id_periode = null;
+  liveStyle.data.banner.tahun = 2026;
+  delete liveStyle.data.sedang_berlangsung[0].babak;
+  global.fetch = async () => Response.json(liveStyle);
+  const response = await beranda(request());
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.data.banner.id_periode, null);
+  assert.equal(body.data.banner.tahun, '2026');
+  assert.equal(body.data.sedang_berlangsung[0].babak, null);
+});
+
 test('beranda rejects malformed successful backend data', async () => {
   const malformed = structuredClone(payload);
-  delete malformed.data.sedang_berlangsung[0].babak;
+  delete malformed.data.sedang_berlangsung[0].nama_lomba;
   global.fetch = async () => Response.json(malformed);
   const response = await beranda(request());
   assert.equal(response.status, 502);

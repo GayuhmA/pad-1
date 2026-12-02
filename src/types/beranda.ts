@@ -1,5 +1,5 @@
 export interface BerandaBanner {
-  id_periode: number;
+  id_periode: number | null;
   judul: string;
   tahun: string;
   deskripsi: string | null;
