@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/Modal';
 import { Icon } from '@/components/management/ManagementDashboard';
-import { DEFAULT_LOGO_SRC, useActiveLogo } from '@/hooks/use-active-logo';
+import { useActiveLogo } from '@/hooks/use-active-logo';
 import { ApiRequestError } from '@/lib/api/client';
 import {
   activateManagementLogo,
@@ -242,56 +242,44 @@ export function LogoManagementModal({ isOpen, onClose }: LogoManagementModalProp
 
         <div className="space-y-5 px-6 py-5">
           {/* Active Logo Summary */}
-          <div className="flex flex-col gap-4 rounded-2xl border border-primary-100 bg-primary-100/25 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5">
-                <Image
-                  src={logoUrl}
-                  alt={logoAlt}
-                  width={56}
-                  height={56}
-                  unoptimized={logoUrl !== DEFAULT_LOGO_SRC}
-                  className="size-full object-contain"
-                />
+          {tab === 'list' && (
+            <div className="flex flex-col gap-4 rounded-2xl border border-primary-100 bg-primary-100/25 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white p-1.5">
+                  {logoUrl ? (
+                    <Image
+                      src={logoUrl}
+                      alt={logoAlt}
+                      width={56}
+                      height={56}
+                      unoptimized
+                      className="size-full object-contain"
+                    />
+                  ) : (
+                    <Icon name="image" className="size-6 text-neutral-300" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <span className="inline-flex rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-primary-700 shadow-2xs">
+                    {activeLogo ? `Logo Aktif · ${activeLogo.tahun}` : 'Belum Ada Logo Aktif'}
+                  </span>
+                  <p className="mt-1 truncate text-sm font-semibold text-neutral-900">
+                    {activeLogo ? activeLogo.nama_logo : 'Unggah logo untuk ditampilkan di website'}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <span className="inline-flex rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-primary-700 shadow-2xs">
-                  {activeLogo ? `Logo Aktif · ${activeLogo.tahun}` : 'Logo Default Bawaan'}
-                </span>
-                <p className="mt-1 truncate text-sm font-semibold text-neutral-900">
-                  {activeLogo ? activeLogo.nama_logo : 'Logo Default Website'}
-                </p>
-              </div>
-            </div>
 
-            <div className="flex shrink-0 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab('list');
-                  setFormError(null);
-                }}
-                className={`min-h-9 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                  tab === 'list'
-                    ? 'bg-primary-600 text-white shadow-xs'
-                    : 'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                }`}
-              >
-                Daftar Logo ({logos.length})
-              </button>
-              <button
-                type="button"
-                onClick={openCreateForm}
-                className={`min-h-9 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                  tab === 'form' && !editingItem
-                    ? 'bg-primary-600 text-white shadow-xs'
-                    : 'border border-primary-200 bg-white text-primary-700 hover:bg-primary-50'
-                }`}
-              >
-                + Unggah Baru
-              </button>
+              {logos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={openCreateForm}
+                  className="min-h-10 shrink-0 rounded-xl bg-primary-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700"
+                >
+                  + Unggah Logo
+                </button>
+              )}
             </div>
-          </div>
+          )}
 
           {notice && (
             <p role="status" className="rounded-xl border border-success-100 bg-success-10 px-4 py-3 text-xs font-semibold text-success-200">
@@ -340,7 +328,11 @@ export function LogoManagementModal({ isOpen, onClose }: LogoManagementModalProp
                 </button>
               </div>
             ) : (
-              <ul className="space-y-3">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+                  Riwayat Logo Tersimpan
+                </p>
+                <ul className="space-y-3">
                 {logos.map((item) => {
                   const isItemBusy = busyId === item.id_logo;
                   const isConfirmingDelete = confirmDeleteId === item.id_logo;
@@ -431,10 +423,27 @@ export function LogoManagementModal({ isOpen, onClose }: LogoManagementModalProp
                     </li>
                   );
                 })}
-              </ul>
+                </ul>
+              </div>
             )
           ) : (
             <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
+                <h3 className="text-sm font-semibold text-neutral-900">
+                  {editingItem ? `Ubah Logo (${editingItem.nama_logo})` : 'Unggah Logo Baru'}
+                </h3>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    resetForm(null);
+                    setTab('list');
+                  }}
+                  className="text-xs font-semibold text-neutral-500 hover:text-neutral-800 disabled:opacity-50"
+                >
+                  Kembali ke Daftar
+                </button>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-1.5">
                   <span className="text-sm font-medium text-neutral-700">Tahun</span>

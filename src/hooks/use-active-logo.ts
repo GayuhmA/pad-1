@@ -5,8 +5,6 @@ import { getActiveLogo } from '@/lib/api/logo';
 import { STALE_TIME } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
 
-export const DEFAULT_LOGO_SRC = '/images/logo.png';
-
 export function useActiveLogo() {
   const query = useQuery({
     queryKey: queryKeys.activeLogo,
@@ -17,9 +15,8 @@ export function useActiveLogo() {
   const activeLogo = query.data ?? null;
   return {
     activeLogo,
-    logoUrl: activeLogo?.gambar ?? DEFAULT_LOGO_SRC,
+    logoUrl: activeLogo?.gambar ?? null,
     logoAlt: activeLogo?.nama_logo ?? 'Logo',
     isLoading: query.isLoading,
   };
 }
-

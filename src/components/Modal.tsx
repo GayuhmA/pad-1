@@ -12,6 +12,11 @@ interface ModalProps {
 
 export function Modal({ isOpen, onClose, children, ariaLabel = 'Dialog' }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -26,7 +31,7 @@ export function Modal({ isOpen, onClose, children, ariaLabel = 'Dialog' }: Modal
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panelRef.current) return;
@@ -58,7 +63,7 @@ export function Modal({ isOpen, onClose, children, ariaLabel = 'Dialog' }: Modal
       document.body.style.paddingRight = previousPaddingRight;
       previouslyFocused?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
