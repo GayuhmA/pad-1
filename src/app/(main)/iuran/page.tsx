@@ -22,8 +22,14 @@ import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
 import type {
   ActiveIuranOption,
+  TagihanIuran,
   TransparansiPagination,
 } from "@/types/iuran";
+
+function hasPendingVerification(bill: TagihanIuran): boolean {
+  if (bill.pembayaran_terakhir?.status_verifikasi === "Menunggu") return true;
+  return bill.pembayaran?.some((item) => item.status_verifikasi === "Menunggu") ?? false;
+}
 
 const PAYMENT_OPTIONS = [
   { value: "QRIS", label: "QRIS" },
@@ -224,19 +230,24 @@ export default function IuranPage() {
       ? transparansiQuery.error.message
       : "Data transparansi iuran gagal dimuat.")
     : null;
-  const lastUpdated = useMemo(
-    () => (transparansiQuery.dataUpdatedAt ? new Date(transparansiQuery.dataUpdatedAt) : null),
-    [transparansiQuery.dataUpdatedAt],
-  );
   const paymentSettings = settingsQuery.data ?? null;
   const bills = useMemo(() => (isResident ? (billsQuery.data ?? []) : []), [isResident, billsQuery.data]);
+  const serverPendingIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const bill of bills) {
+      if (hasPendingVerification(bill)) {
+        ids.add(bill.id_iuran);
+      }
+    }
+    return ids;
+  }, [bills]);
   const activeBillOptions = useMemo<ActiveIuranOption[]>(() => {
     if (!isResident) return [];
     const fromApi = activeBillsQuery.data ?? [];
     if (fromApi.length > 0) return fromApi;
     // Fallback to payable items from /api/warga/iuran if /aktif is empty due to timing
     return bills
-      .filter((item) => item.status === "Belum Bayar" && item.is_aktif !== false && item.pembayaran_terakhir?.status_verifikasi !== "Menunggu")
+      .filter((item) => item.status === "Belum Bayar" && item.is_aktif !== false && !hasPendingVerification(item))
       .map((item) => ({
         id_iuran: item.id_iuran,
         nama_iuran: item.nama_iuran || item.periode?.nama_kegiatan || "Iuran Warga",
@@ -247,8 +258,8 @@ export default function IuranPage() {
   }, [isResident, activeBillsQuery.data, bills, user?.nama]);
 
   const payableBills = useMemo(
-    () => activeBillOptions.filter((item) => !pendingIds.has(item.id_iuran)),
-    [activeBillOptions, pendingIds],
+    () => activeBillOptions.filter((item) => !pendingIds.has(item.id_iuran) && !serverPendingIds.has(item.id_iuran)),
+    [activeBillOptions, pendingIds, serverPendingIds],
   );
 
   const selectedBill = useMemo(() => {
@@ -268,9 +279,21 @@ export default function IuranPage() {
     [payableBills],
   );
 
+  const canShowPaymentForm = Boolean(user && isResident && !activeBillsQuery.isLoading && !billsQuery.isLoading && tagihanDropdownOptions.length > 0);
+  const isPendingVerificationState = Boolean(
+    user &&
+      isResident &&
+      !activeBillsQuery.isLoading &&
+      !billsQuery.isLoading &&
+      tagihanDropdownOptions.length === 0 &&
+      (activeBillOptions.length > 0 || serverPendingIds.size > 0 || pendingIds.size > 0),
+  );
+
   const namaKepalaKeluarga = namaOverride ?? (selectedBill?.nama_kepala_keluarga || user?.nama || "");
   const nominalInput = nominalOverride ?? (selectedBill ? formatNominalInput(String(Math.round(selectedBill.nominal))) : "");
-  const isSelectedPending = selectedBill ? pendingIds.has(selectedBill.id_iuran) : false;
+  const isSelectedPending = selectedBill
+    ? pendingIds.has(selectedBill.id_iuran) || serverPendingIds.has(selectedBill.id_iuran)
+    : false;
 
   // Revoke preview URL on unmount or change
   useEffect(() => {
@@ -342,6 +365,10 @@ export default function IuranPage() {
     }
     if (!selectedBill) {
       setFormError("Periode iuran aktif belum tersedia untuk akun Anda.");
+      return;
+    }
+    if (nominalValue < Number(selectedBill.nominal)) {
+      setFormError(`Nominal pembayaran minimal Rp. ${nominalFormatter.format(Number(selectedBill.nominal))}.`);
       return;
     }
     if (isSelectedPending) {
@@ -643,18 +670,8 @@ export default function IuranPage() {
               </table>
             </div>
 
-            {/* Table Footer: Grey Bar (#F1F1F4) with Red text & Pagination */}
-            <div className="bg-neutral-50 px-8 py-4.5 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <span className="text-xs md:text-sm font-bold text-[#BA1B1B]">
-                {lastUpdated
-                  ? `Terakhir diperbarui: ${new Intl.DateTimeFormat("id-ID", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hourCycle: "h23",
-                    }).format(lastUpdated)} WIB`
-                  : "Data belum diperbarui"}
-              </span>
-
+            {/* Table Footer: Grey Bar (#F1F1F4) with Pagination */}
+            <div className="bg-neutral-50 px-8 py-4.5 flex flex-col sm:flex-row items-center justify-end gap-4">
               {/* Dynamic Pagination Controls */}
               {renderPagination()}
             </div>
@@ -911,7 +928,7 @@ export default function IuranPage() {
                       <div className="h-11 bg-neutral-100 text-neutral-500 rounded-xl px-4 flex items-center text-xs md:text-sm font-medium">
                         Pembayaran tagihan hanya untuk akun warga
                       </div>
-                    ) : activeBillsQuery.isLoading ? (
+                    ) : activeBillsQuery.isLoading || billsQuery.isLoading ? (
                       <div className="h-11 bg-neutral-100 animate-pulse rounded-xl" />
                     ) : tagihanDropdownOptions.length > 0 ? (
                       <>
@@ -932,9 +949,13 @@ export default function IuranPage() {
                           </p>
                         )}
                       </>
+                    ) : isPendingVerificationState ? (
+                      <div className="h-11 bg-neutral-100 text-neutral-500 rounded-xl px-4 flex items-center text-xs md:text-sm font-medium">
+                        Pembayaran sedang menunggu verifikasi panitia
+                      </div>
                     ) : (
-                      <div className="rounded-xl bg-[#E6F9F3] px-4 py-2.5 text-xs font-semibold text-[#00996D]">
-                        Tidak ada tagihan aktif yang belum dibayar.
+                      <div className="h-11 bg-neutral-100 text-neutral-500 rounded-xl px-4 flex items-center text-xs md:text-sm font-medium">
+                        Tidak ada tagihan aktif yang belum dibayar
                       </div>
                     )}
                   </div>
@@ -947,10 +968,11 @@ export default function IuranPage() {
                     <input
                       id="nama-kepala-keluarga"
                       type="text"
+                      disabled={!canShowPaymentForm}
                       value={namaKepalaKeluarga}
                       onChange={(e) => setNamaOverride(e.target.value)}
                       placeholder="Masukkan Nama"
-                      className="w-full h-11 bg-neutral-100 text-neutral-900 placeholder:text-neutral-400 rounded-xl px-4 text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all"
+                      className="w-full h-11 bg-neutral-100 text-neutral-900 placeholder:text-neutral-400 rounded-xl px-4 text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
 
@@ -963,13 +985,14 @@ export default function IuranPage() {
                       id="nominal-pembayaran"
                       type="text"
                       inputMode="numeric"
+                      disabled={!canShowPaymentForm}
                       value={nominalInput}
                       onChange={(e) => {
                         const digits = e.target.value.replace(/\D/g, "");
                         setNominalOverride(formatNominalInput(digits));
                       }}
                       placeholder="Rp."
-                      className="w-full h-11 bg-neutral-100 text-neutral-900 placeholder:text-neutral-400 rounded-xl px-4 text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all"
+                      className="w-full h-11 bg-neutral-100 text-neutral-900 placeholder:text-neutral-400 rounded-xl px-4 text-xs md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
 
@@ -1001,19 +1024,22 @@ export default function IuranPage() {
 
                     <button
                       type="button"
+                      disabled={!canShowPaymentForm}
                       onClick={() => fileInputRef.current?.click()}
                       onDragOver={(e) => {
+                        if (!canShowPaymentForm) return;
                         e.preventDefault();
                         setIsDragging(true);
                       }}
                       onDragLeave={() => setIsDragging(false)}
                       onDrop={(e) => {
+                        if (!canShowPaymentForm) return;
                         e.preventDefault();
                         setIsDragging(false);
                         const file = e.dataTransfer.files?.[0];
                         if (file) handleFileChange(file);
                       }}
-                      className={`border border-dashed rounded-2xl py-6 px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+                      className={`border border-dashed rounded-2xl py-6 px-4 flex flex-col items-center justify-center text-center cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                         isDragging
                           ? "border-[#BA1B1B] bg-primary-50"
                           : "border-[#BA1B1B] bg-neutral-100 hover:bg-neutral-200/50"
@@ -1066,8 +1092,8 @@ export default function IuranPage() {
                   {/* Submit Button */}
                   <button
                     type="submit"
-                    disabled={isSubmitting}
-                    className="w-full bg-[#BA1B1B] hover:bg-primary-700 active:scale-[0.99] text-white font-bold text-sm md:text-base py-3.5 px-6 rounded-xl flex items-center justify-center gap-2.5 shadow-sm transition-all cursor-pointer mt-4 disabled:opacity-50"
+                    disabled={isSubmitting || !canShowPaymentForm || !selectedBill || isSelectedPending}
+                    className="w-full bg-[#BA1B1B] hover:bg-primary-700 active:scale-[0.99] text-white font-bold text-sm md:text-base py-3.5 px-6 rounded-xl flex items-center justify-center gap-2.5 shadow-sm transition-all cursor-pointer mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Image
                       src="/icons/plane.svg"
@@ -1076,7 +1102,19 @@ export default function IuranPage() {
                       height={18}
                       className="w-4.5 h-4.5 object-contain"
                     />
-                    <span>{isSubmitting ? "Mengirim..." : "Kirim Bukti Pembayaran"}</span>
+                    <span>
+                      {isSubmitting
+                        ? "Mengirim..."
+                        : isPendingVerificationState
+                          ? "Menunggu Verifikasi Panitia"
+                          : !user
+                            ? "Masuk sebagai Warga untuk Membayar"
+                            : !isResident
+                              ? "Khusus Akun Warga"
+                              : !selectedBill
+                                ? "Tidak Ada Tagihan Aktif"
+                                : "Kirim Bukti Pembayaran"}
+                    </span>
                   </button>
                 </form>
               </div>

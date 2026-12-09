@@ -15,7 +15,7 @@ import { getHutRiNumber, splitBannerTitleHighlight } from "@/lib/hut-ri";
 import { STALE_TIME } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
-import type { BerandaAgenda } from "@/types/beranda";
+import type { BerandaAgenda, BerandaPertandingan } from "@/types/beranda";
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -66,6 +66,24 @@ function agendaTime(item: BerandaAgenda) {
   return 'Waktu belum ditentukan';
 }
 
+function parseWibTimestamp(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const normalized = hasTz ? trimmed : `${trimmed.replace(" ", "T")}+07:00`;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function isMatchActiveNow(item: BerandaPertandingan, nowMs: number): boolean {
+  const startMs = parseWibTimestamp(item.waktu_mulai);
+  const endMs = parseWibTimestamp(item.waktu_selesai);
+  if (startMs !== null && nowMs < startMs) return false;
+  if (endMs !== null && nowMs > endMs) return false;
+  return true;
+}
+
 function agendaVisual(item: BerandaAgenda) {
   const name = item.nama_lomba.toLocaleLowerCase("id-ID");
   if (name.includes("futsal")) return fallbackAgendaVisuals[0];
@@ -86,6 +104,14 @@ export default function HomePage() {
   const dateTabsRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const updateDateTabsScrollState = useCallback(() => {
     const el = dateTabsRef.current;
@@ -172,9 +198,10 @@ export default function HomePage() {
   const {
     jadwal_agenda: agenda,
     pengumuman_terbaru: pengumuman,
-    sedang_berlangsung: pertandingan,
+    sedang_berlangsung: rawPertandingan,
     tanggal_filter: tanggalFilter,
   } = data;
+  const pertandingan = rawPertandingan.filter((item) => isMatchActiveNow(item, nowMs));
   const availableDates = data.tanggal_tersedia?.length
     ? data.tanggal_tersedia
     : [tanggalFilter];

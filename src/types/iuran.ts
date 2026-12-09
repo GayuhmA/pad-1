@@ -26,7 +26,8 @@ export interface TagihanIuran {
   jatuh_tempo: string;
   status: StatusIuran;
   periode: PeriodeIuran | null;
-  pembayaran_terakhir: RingkasanPembayaranIuran | null;
+  pembayaran_terakhir?: RingkasanPembayaranIuran | null;
+  pembayaran?: RingkasanPembayaranIuran[];
 }
 
 export interface ActiveIuranOption {
